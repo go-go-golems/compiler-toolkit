@@ -12,12 +12,11 @@ X = [1], Y = [2]
 X = [1,2], Y = []
 ```
 
-It is the start of a compiler, and what a Prolog system needs around it is missing: `catch/3`, `findall/3`, `assert/1`, large integers, floats, garbage collection and woken goals.
+It is the start of a compiler. A Prolog system also has `assert/1`, large integers, floats, many more built-in predicates and woken goals, and these are missing here.
 
-- A number or an arithmetic function outside the subset is refused when the program is compiled. Integers have 28 bits.
-- Arithmetic without a value, and an area of memory that is full, stop the run with a trap.
-- A cut that removes choice points leaves their entries on the trail, so a very long loop with such a cut fills it.
-- `$unify` calls itself for every argument but the last. Two terms that are nested very deeply in another argument can use up the host's stack.
+- A number outside the subset is refused when the text is read. Integers have 28 bits, and an intermediate result may have 32.
+- A mistake at run time is an error of the standard, which [`catch/3` takes](#errors).
+- `$unify`, `$eval` and `$body` call themselves for every argument but the last. Terms that are nested very deeply in another argument can use up the host's stack.
 
 ## From text
 
@@ -59,10 +58,10 @@ It prints an answer on each line, `...` if the limit has stopped it, and `no` if
 
 - **Registers are SSA values.** An argument register is a parameter and a temporary is a value, so the backend's allocator places them. The book's `get_` and `unify_` instructions do not exist here. Read mode and write mode are two branches, and where they meet the variables are block parameters.
 - **Every call, return and failure is a tail transfer.** No activation of the host waits for a call, so environments, choice points and the trail are all there is to save, scan or copy, and a loop of a million calls needs no stack.
-- **One test at each predicate's entry** compares the heap's top with its limit. A collection, woken goals and an interrupt can share it.
+- **One test at each predicate's entry** compares the heap's top with its limit. The collector starts there, and woken goals and an interrupt can share it. A continuation that has written cells tests before it returns.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, and [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`.
+[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`, and [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap.
 
 ## Goals as terms
 
@@ -73,7 +72,7 @@ A goal can arrive in a variable: `map(G, [X|Xs], [Y|Ys]) :- call(G, X, Y), map(G
 - **A name leads to its predicate through a table.** Each name with each number of arguments has a row in memory, whose number is in the cell of the atom or functor. The row holds the table slot of a function that loads the arguments out of the term and enters the predicate. For a name without a predicate, that function raises the error, so nothing has to be asked first.
 - **Only what can be called is compiled.** If a goal can be a term, those are the predicates whose names occur in some term of the program, because nothing makes a new name at run time. A program without such goals contains none of this.
 
-`throw/1` ends the run: `answers` and `solutions` throw `Uncaught` with the term. A call to a predicate that does not exist raises `existence_error` when it runs, and `Compiled.unknown` lists these predicates. A program cannot define control constructs or the predicates of the library, and names that begin with `$` belong to the compiler.
+A call to a predicate that does not exist raises `existence_error` when it runs, and `Compiled.unknown` lists these predicates. A program cannot define control constructs or the predicates of the library, and names that begin with `$` belong to the compiler.
 
 When an answer is wrong, compile with `trace: 1000` and look at the first calls. Each entry has the function, its continuation, and E, B, the trail and the heap in words:
 
@@ -83,9 +82,39 @@ e.start();
 console.table(trace(c, e));
 ```
 
+## Errors
+
+`catch/3`, `throw/1` and `findall/3` follow the standard, and so do the errors of the system:
+
+| Goal | Error |
+| --- | --- |
+| `X is Y + 1`, `call(G)`, `throw(E)` | `instantiation_error` |
+| `X is foo + 1` | `type_error(evaluable, foo/0)` |
+| `X is 1 // 0` | `evaluation_error(zero_divisor)` |
+| `X is 99999 * 99999` | `evaluation_error(int_overflow)` |
+| `call((true, 1))` | `type_error(callable, (true, 1))` |
+| `nosuch(1)` | `existence_error(procedure, nosuch/1)` |
+| an area of memory is full | `resource_error(memory)` |
+
+Each of them is the first argument of `error/2`, whose second one is a variable. If no `catch/3` takes a term that is thrown, `answers` and `solutions` throw `Uncaught` with it.
+
+- **What has to stay while the program goes back is copied out of the heap**, into the side area ([side.ts](src/side.ts)). The way back to the heap is one addition for each address in the copy.
+- **An error keeps the answers of the `findall/3` around its `catch/3`**, and removes those of each one inside. The `catch/3` notes in which `findall/3` it runs.
+- **The machine finds the `catch/3` that is still running along the chain of continuations.** There is no list of catchers, so a goal that has been left needs no clean-up.
+- **Arithmetic is compiled to the fast case.** When an operand is no integer, or a result has no room, the expression is computed again as a term by `$eval` in [goals.ts](src/goals.ts), which knows all errors and their order.
+
+## Memory
+
+[collect.ts](src/collect.ts) collects the heap when it is full. It marks the cells that the run can still read, and slides them together. The cells keep their order, because an address says how old a variable is, and where the heap ended when a choice point was made.
+
+- The registers of a call, the query's variables, the environments and the choice points are the roots. For each table slot the program has a list of the words that the code behind it still reads. A variable that no goal needs any more keeps nothing.
+- A variable that got its value after a choice point, and that only this value would keep, loses it, and its entry on the trail goes. So a loop with a cut in every step has a short trail.
+- `prolog.open(text, { compile: options })` sets the sizes: `heapBytes` (64 MB), `envBytes`, `choiceBytes` and `sideBytes`. `first` is how many cells a program may write before its first collection. `collect: false` leaves the collector out, which saves 3 KB of Wasm.
+- `collect: 'stress'` is for tests: it collects at every call, and overwrites everything that is given up. A mistake shows at once then. With `watch: true` the import `prolog.watch` is called around each collection, and [collector.ts](test/collector.ts) compares what is left with a simple walk in JavaScript.
+
 ## Evidence
 
-`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. Another 220 random programs have goals that are terms, cuts in them, missing predicates and `throw/1`, and are compared with the book's complete system. Of the 210 questions in the book's conformance table 114 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: errors and `findall/3`, more built-in predicates, floats, modules. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more, and makes a program that fails small before it prints it.
+`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. Another 220 random programs have goals that are terms, cuts in them, missing predicates, arithmetic with errors, `catch/3`, `throw/1` and `findall/3`, and are compared with the book's complete system. In 80 more, a collection runs at every call or after a few cells, and each one is compared with the simple walk of [collector.ts](test/collector.ts). Of the 210 questions in the book's conformance table 132 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: more built-in predicates, floats, modules. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more, and makes a program that fails small before it prints it.
 
 `npm run -s speed -w apps/prolog` measures. Microseconds for one run, on one shared x86-64 machine with Node 22:
 
@@ -101,9 +130,11 @@ console.table(trace(c, e));
 
 SWI-Prolog does everything that the first section lists as missing, and this program does not, so read the comparison as room to spare. For its column set `SWIPL` to the path of `swipl-wasm/dist/swipl-node.js`. The times vary by about a fifth from run to run.
 
+The table is older than the collector and the errors of arithmetic. On the reserved CPU of another x86-64 machine these added up to 8% to the time of the native code, and up to 8% as Wasm, except for queens (14%) and nrev (21%): V8 inlines a function only up to 500 bytes, and `app/3` has 513 now.
+
 The same script turns the design decisions off one at a time. The switch on A1 makes the derivatives five times, nrev three times and qsort one and a half times faster. Tests in front of a cut take a quarter off tak's time. Whether the heap's top travels as an argument or lives in a global makes no difference that this machine can show.
 
-`npm run -s targets -w apps/prolog` prints sizes and build times: 0.05 to 0.3 seconds for each program, 2 to 20 KB of Wasm and 3 to 50 KB of RISC-V code. AArch64 assembly is generated by the same command. The tests run it on an AArch64 machine, where the native engine is AArch64 code.
+`npm run -s targets -w apps/prolog` prints sizes and build times: less than a second for each program and target, 7 to 26 KB of Wasm and 15 to 62 KB of RISC-V code. The collector is 3 KB of the Wasm. AArch64 assembly is generated by the same command. The tests run it on an AArch64 machine, where the native engine is AArch64 code.
 
 ## Engines
 
@@ -120,9 +151,9 @@ An engine is a function from a compiled program to an object with `start()`, `re
 
 `npm run -s rv32 -w apps/prolog` compares the emulator with Wasm on six of the seven programs, and with the book on 150 random ones. It takes about two minutes and is not a part of `npm test`. It also prints the cycles of one run with full caches:
 
-| Program | Cycles, `heapTop: 'argument'` | Cycles, `heapTop: 'global'` | Code |
-| --- | ---: | ---: | ---: |
-| nrev, 30 elements | 31,860 | 31,890 | 7,596 B |
-| qsort, 50 elements | 66,032 | 66,185 | 12,088 B |
-| four derivatives | 17,681 | 17,784 | 49,552 B |
-| primes to 98 | 115,810 | 116,083 | 9,740 B |
+| Program | Cycles | Code |
+| --- | ---: | ---: |
+| nrev, 30 elements | 32,395 | 15,156 B |
+| qsort, 50 elements | 71,547 | 23,608 B |
+| four derivatives | 17,808 | 62,124 B |
+| primes to 98 | 133,107 | 21,912 B |

@@ -1,0 +1,25 @@
+ok wasm true again(400, 1000, 1, H) => H = 444294  1103 ms
+ok wasm true sorted(20000, 5, H) => H = 507125  562 ms
+ok wasm true turned(1000, 4321, H) => H = 118006  402 ms
+ok wasm true counted(60000, H) => H = 798594  805 ms
+ok wasm true all(H, N) => H = 54702, N = 92  661 ms
+ok wasm true search(20000, X, H) => X = 3754, H = 23017  722 ms
+ok wasm true tries(300000, 1, S) => S = 55297  465 ms
+ok wasm stress again(3, 60, 1, H) => H = 407967  670 ms
+ok wasm stress turned(40, 25, H) => H = 977453  408 ms
+ok wasm stress counted(300, H) => H = 304884  604 ms
+ok wasm stress search(200, X, H) => no  827 ms
+ok wasm stress tries(2000, 1, S) => S = 17409  391 ms
+ok native true again(400, 1000, 1, H) => H = 444294  1667 ms
+ok native true sorted(20000, 5, H) => H = 507125  1267 ms
+ok native true turned(1000, 4321, H) => H = 118006  638 ms
+ok native true counted(60000, H) => H = 798594  1107 ms
+ok native true all(H, N) => H = 54702, N = 92  813 ms
+ok native true search(20000, X, H) => X = 3754, H = 23017  965 ms
+ok native true tries(300000, 1, S) => S = 55297  887 ms
+ok native stress again(3, 60, 1, H) => H = 407967  1117 ms
+ok native stress turned(40, 25, H) => H = 977453  836 ms
+ok native stress counted(300, H) => H = 304884  1209 ms
+ok native stress search(200, X, H) => no  1397 ms
+ok native stress tries(2000, 1, S) => S = 17409  915 ms
+66 goals, 7 long runs, 5 with a collection at every call: 0 differences

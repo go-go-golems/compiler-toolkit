@@ -24,8 +24,8 @@
 
 - [x] D3 Negation (CTK-DATALOG-003)
 - [x] D4 min and max (CTK-DATALOG-003)
-- [ ] P7 Garbage collection (CTK-PROLOG-002)
-- [ ] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
+- [x] P7 Garbage collection (CTK-PROLOG-002)
+- [x] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
 - [x] Vault report for CTK-DATALOG-003
 - [ ] Vault report for CTK-PROLOG-002
 - [ ] Vault report for phase 2 as a whole

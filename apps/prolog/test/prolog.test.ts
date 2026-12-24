@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { engines, optimize, prolog, readGoal, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { EngineFactory } from '../src/index.ts';
 import type { Cmp } from '../src/cells.ts';
+import { small } from './conform.ts';
 
-const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
 const LIKES = `
   :- op(700, xfx, likes).
   ann likes tea.
@@ -122,7 +122,7 @@ test('the engine is closed at the end, by first, all, close and break, and after
     ['break', () => { for (const _ of program.query('p(X)')) break; }],
     ['close', () => { const run = program.query('p(X)'); run.next(); run.close(); run.close(); assert.deepEqual(run.next(), { done: true, value: undefined }); assert.equal(run.first(), undefined); }],
     ['close before the first', () => { const run = program.query('p(X)'); run.close(); assert.deepEqual(run.all(), []); }],
-    ['an error of the engine', () => { const run = program.query('q(X)'); assert.throws(() => run.next(), /the run was stopped: unreachable\. .*heapBytes/); assert.equal(run.next().done, true); }],
+    ['an error', () => { const run = program.query('q(X)'); assert.throws(() => run.next(), /zero_divisor/); assert.equal(run.next().done, true); }],
   ];
   for (const [what, end] of ends) { end(); assert.equal(count.open, 0, what); }
   assert.equal(count.made, ends.length - 2);

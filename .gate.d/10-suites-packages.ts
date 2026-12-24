@@ -54,8 +54,8 @@ const TESTS: TestSpec[] = [
   // random ones also against the logic textbook's evaluator
   // CTK-DATALOG-004: taking rows out by height (8)
   { ws: 'apps/datalog', expect: { 'checks-off': at(83), 'checks-on': at(83) }, arch: ['x64', 'arm64'], minutes: 2 },
-  // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively
-  { ws: 'apps/prolog', expect: { 'checks-off': at(82), 'checks-on': at(82) }, arch: ['x64', 'arm64'], minutes: 3, inputs: { tools: NATIVE_TOOLS } },
+  // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively; CTK-PROLOG-002: garbage collection, catch/3 and findall/3 (18)
+  { ws: 'apps/prolog', expect: { 'checks-off': at(101), 'checks-on': at(101) }, arch: ['x64', 'arm64'], minutes: 3, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD

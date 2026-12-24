@@ -301,7 +301,8 @@ const allow = (type, t) =>                      // it may also be unbound
   deref(t).type === 'var' ? null : need(type, t);
 
 const eq = (m, a, b) => unify(a, b, m.trail, m.opts);
-const itemsOf = (t, type = 'list') => { const out = []; let r = deref(t); for (; r.type === 'cmp' && r.name === '.' && r.args.length === 2; r = deref(r.args[1])) out.push(r.args[0]); if (r.type === 'var') throw instantiationError(); if (!(r.type === 'con' && r.value === '[]')) throw typeError(type, t); return out; };
+const walk = (t) => { const out = [], seen = new Set(); let r = deref(t); for (; r.type === 'cmp' && r.name === '.' && r.args.length === 2 && !seen.has(r); r = deref(r.args[1])) { seen.add(r); out.push(r.args[0]); } return [out, r]; };      // the elements and the end. A list that contains itself ends where it begins again
+const itemsOf = (t, type = 'list') => { const [out, r] = walk(t); if (r.type === 'var') throw instantiationError(); if (!(r.type === 'con' && r.value === '[]')) throw typeError(type, t); return out; };
 const BUILTINS = {};
 for (const type of Object.keys(TYPES)) BUILTINS[`${type}/1`] = ([t]) => isOf(type, t);
 Object.assign(BUILTINS, {
@@ -464,16 +465,21 @@ base.call = function (cell) {                       // a goal without clauses: t
   if (flagsOf(this).unknown === 'fail') return this.backtrack();
   const { name, value, args = [] } = cell.term; throw isoError(cmp('existence_error', con('procedure'), indicator(name ?? value, args.length)));
 };
+base.raise = function (ball) {                      // the built-ins put their arguments into an error as they are: copy, because going back takes values away
+  for (let f = this.goals; f; f = f.next) if (f.catcher) { ball = new Ball(copy(ball.term)); break; }
+  return Control.Machine.prototype.raise.call(this, ball);
+};
 CONTROL['$run/0'] = (m, cell) => cell.run(m, cell);  // a cell that carries a function
 for (let n = 1; n <= 8; n++) CONTROL[`call/${n}`] = (m, cell, [goal, ...extra]) => m.proceed(goalList([asBody(addArgs(goal, extra), m.opts.system && m.opts.system.home)], cell.next, m.choices.length));
 const addArgs = (goal, extra) => { goal = deref(goal); return extra.length && keyOf(goal) === ':/2' ? cmp(':', goal.args[0], addArgs(goal.args[1], extra)) : extend(goal, extra); };
 // Goals inside other goals are run by call/1, which checks and resolves them at run time.
 for (const key of ['\\+/1', 'once/1', 'catch/3']) CONTROL[key] = (m, cell, args) => Control.CONTROL[key](m, cell, args.map((a, i) => i === 1 ? a : cmp('call', a)));
 CONTROL['findall/3'] = (m, cell, [t, g, l]) => {    // collect copies; the saved alternative takes over when the goal has failed for good
-  { let r = deref(l); while (r.type === 'cmp' && r.name === '.' && r.args.length === 2) r = deref(r.args[1]); if (r.type !== 'var' && r.value !== '[]') throw typeError('list', l); }
+  { const [, r] = walk(l); if (r.type !== 'var' && r.value !== '[]') throw typeError('list', l); }
   const found = [], height = m.choices.length;
   m.save({ term: RUN, next: cell.next, cut: cell.cut, run: (m, c) => eq(m, l, list(found)) ? m.proceed(c.next) : m.backtrack() });
-  return m.proceed(goalList([cmp('call', g)], { term: RUN, next: null, cut: height, run: (m) => { found.push(copy(t)); return m.backtrack(); } }, height));
+  // The last cell never goes on. Behind it stands what the call stands in front of, so that an error finds the catch/3 around it.
+  return m.proceed(goalList([cmp('call', g)], { term: RUN, next: cell.next, cut: height, run: (m) => { found.push(copy(t)); return m.backtrack(); } }, height));
 };
 const tryEach = (m, cell, rows, args, i = 0) => {   // a built-in with several answers
   if (i >= rows.length) return m.backtrack();

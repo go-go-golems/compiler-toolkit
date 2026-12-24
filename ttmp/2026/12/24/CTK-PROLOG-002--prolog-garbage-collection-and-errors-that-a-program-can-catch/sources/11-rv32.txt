@@ -1,0 +1,11 @@
+a collection at every call: 40 of 40 programs with clauses and 39 of 40 with goals as terms agree (52 answers, 35 errors)
+
+a loop that makes garbage: yes (6 collections)
+a full heap: yes (5 collections)
+
+| Program | Cycles before | Now | | Bytes of code before | Now |
+|---|---:|---:|---:|---:|---:|
+| nrev | 31860 | 32395 | 1.017 | 7596 | 15156 |
+| qsort | 66032 | 71547 | 1.084 | 12088 | 23608 |
+| deriv | 17681 | 17808 | 1.007 | 49552 | 62124 |
+| primes | 115810 | 133107 | 1.149 | 9740 | 21912 |

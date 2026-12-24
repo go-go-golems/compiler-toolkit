@@ -1,0 +1,122 @@
+--- a/apps/prolog/src/machine.ts	2026-12-24 03:47:17.540302965 -0500
++++ b/apps/prolog/src/machine.ts	2026-12-24 03:47:17.829300174 -0500
+@@ -1,8 +1,9 @@
+ // What every compiled program needs: the areas of linear memory, the machine's registers, and the few operations that
+ // are functions of their own. Everything the engine must find again after a call is in linear memory, because every
+ // call is a tail transfer: no activation of the host's stack waits for it.
+-import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+-import { mid, MidControl } from '@go-go-golems/ctk-mid';
++import type { AnyBuilder, AnyValue as V, Fn } from '@go-go-golems/compiler-toolkit';
++import { tk } from '@go-go-golems/compiler-toolkit';
++import { mid, MidControl, repairUses } from '@go-go-golems/ctk-mid';
+ import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
+ import { IMM, INT, LIS, REF, STR } from './cells.ts';
+ import type { Clause } from './cells.ts';
+@@ -70,6 +71,8 @@
+ 
+ export class Emit extends MidControl {
+   readonly rt: Runtime;
++  /** calls that a run rarely makes, and behind which it goes on: see `aside` */
++  readonly rare = new Set<V>();
+   constructor(b: AnyBuilder, rt: Runtime) { super(b); this.rt = rt; }
+   i(n: number): V { return this.b['i32.const'](n | 0); }
+   get(g: number): V { return this.b['global.get']({ global: g, ty: 'i32' }); }
+@@ -229,6 +232,21 @@
+   return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
+ }
+ 
++/**
++ * The values that are needed behind a rare call wait in memory, `at` a free place in it. Left to themselves, they would be
++ * in registers that every function keeps for its caller, and the frequent way through the function would save and restore those.
++ */
++export function aside(fn: Fn<any>, rare: ReadonlySet<V>, at: number, most: number): void {
++  const reloads = new Map<V, V[]>();
++  for (const [call, live] of tk.std.liveness(fn, { coverage: 'all' }).across(rare as Set<any>) as Map<V, Iterable<V>>) {
++    const keep = [...live].filter(v => !String(v.kind).endsWith('.const')).slice(0, most), before = fn.builder(call) as AnyBuilder, i32 = (b: AnyBuilder, n: number) => b['i32.const'](n);
++    keep.forEach((v, i) => before['i32.store'](i32(before, at + 4 * i), v, { offset: 0, align: 2 }));
++    const all = call.block!.values() as V[], after = fn.builder(all[all.indexOf(call) + 1]) as AnyBuilder;
++    keep.forEach((v, i) => reloads.set(v, [...reloads.get(v) ?? [], after['i32.load'](i32(after, at + 4 * i), { offset: 0, align: 2 })]));
++  }
++  repairUses(fn, reloads as any);
++}
++
+ /** Functions of the machine that a program has only if it calls them: the first use of a number builds the function. */
+ export function library<T extends object>(p: ProgramBuilder, rt: Runtime, functions: { [K in keyof T]: [name: string, params: number] }) {
+   const f = {} as { readonly [K in keyof T]: number }, bodies = new Map<keyof T, (c: Emit, ...xs: V[]) => void>();
+--- a/apps/prolog/src/compile.ts	2026-12-24 03:47:17.540302965 -0500
++++ b/apps/prolog/src/compile.ts	2026-12-24 03:47:17.830300164 -0500
+@@ -21,7 +21,7 @@
+ import type { Goals } from './goals.ts';
+ import { BOUND } from './library.ts';
+ import { link, split } from './link.ts';
+-import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
++import { areas, aside, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
+ import type { Options } from './machine.ts';
+ import { side } from './side.ts';
+ 
+@@ -105,8 +105,10 @@
+   const cold: (() => void)[] = [];
+   /** a function in which `fail` goes back to the newest choice point, and `full` throws the error for full memory. A retry has no parameters */
+   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void, again = false) {
++    let rare: ReadonlySet<V>;
+     p.define(func, (b: AnyBuilder, ...params: V[]) => {
+       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
++      rare = c.rare;
+       if (trace) note(c, func, again ? c.load(c.get(G.b), CHOICE.h) : threaded ? params[0] : c.get(G.h));
+       body(c, fail, full, params);
+       for (let f = cold.shift(); f; f = cold.shift()) f();
+@@ -116,6 +118,7 @@
+       c.call(out.full);
+       jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+     });
++    if (rare!.size) aside(p.ir.fns.find(f => f.meta.index === func)! as any, rare!, at.args, 255);
+   }
+ 
+   function note(c: Emit, func: number, h: V) {
+@@ -228,10 +231,11 @@
+     for (const v of vars(t)) if (!s.vals.has(v)) build(c, s, v);
+     if (t.type === 'con' && typeof t.value === 'number') return c.i(t.value);
+     const before: At = { ...s, vals: new Map(s.vals) };
+-    const ask = () => {
++    const ask = (rare = false) => {
+       const side: At = { ...before, vals: new Map(before.vals) }, x = keyOf(t) === '$eval/1' ? build(c, side, args(t)[0]) : build(c, side, t);
+       c.set(G.h, side.h);
+       const n = c.call(lib.eval, x);
++      if (rare) c.rare.add(n);
+       c.branchOut(c.word(at.error), thrown);
+       return n;
+     };
+@@ -239,7 +243,7 @@
+     if ([...parts(t)].every(x => x.type === 'con' || !/^(\/\/|mod)\/2$/.test(keyOf(x)) && x.type === 'cmp' && has32(bounds(x)))) return fast(c, s, t, thrown);    // 3 * 4: nothing can go wrong
+     const slow = c.cold(() => c.label('slow')), have = c.label('number', ['i32']);
+     c.goto(have, fast(c, s, t, slow));
+-    cold.push(() => { c.bind(slow); c.goto(have, ask()); });
++    cold.push(() => { c.bind(slow); c.goto(have, ask(true)); });
+     return c.bind(have)[0];
+   }
+   function fast(c: Emit, s: At, t: Term, slow: Label): V {
+@@ -564,14 +568,21 @@
+       c.branchOut(c.b['i32.gt_u'](h, collect ? c.get(G.max) : c.i(at.env - MARGIN)), slow);
+       if (collect === 'stress') c.set(G.max, c.i(0));
+       const given0 = [...xs];
++      const again = collect ? p.declare(pred.key + ' ^', [], ['i32']) : 0;
++      if (collect) p.define(again, b => {
++        const c = new Emit(b, rt), fail = c.label('fail');
++        c.need(c.call(reclaim, c.i(pred.arity)), fail);
++        const all = given0.map((_, k) => c.load(c.i(at.args), 4 * k));
++        jump(c, pred.func, ...lead(c.get(G.h)), ...given(c, all));
++        c.bind(fail);
++        jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
++      });
+       cold.push(() => {
+         c.bind(slow);
+         if (!collect) return c.goto(full);
+         given0.forEach((x, k) => c.store(c.i(at.args), x, 4 * k));
+         if (threaded) c.set(G.h, h);
+-        c.need(c.call(reclaim, c.i(pred.arity)), fail);
+-        const all = given0.map((_, k) => c.load(c.i(at.args), 4 * k));
+-        jump(c, pred.func, ...lead(c.get(G.h)), ...given(c, all));
++        jump(c, again);
+       });
+       const firsts = rules.map(r => args(r.head)[0]);
+       const go = (known?: Known) => choose(c, rules.filter(r => fits(r, known)), { pred, xs, known, h, b0 }, false, fail, full);

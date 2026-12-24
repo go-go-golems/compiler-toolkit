@@ -1,0 +1,29 @@
+| Function | Bytes of text | Same instructions | Address mod 64, before | now |
+|---|---:|---|---:|---:|
+| `$deref` | 283 | yes | 16 | 16 |
+| `$unify` | 3490 | yes | 0 | 0 |
+| `$undo` | 324 | yes | 16 | 16 |
+| `tak/4` | 4903 | yes | 0 | 48 |
+| `$query/1` | 275 | yes | 16 | 0 |
+| `tak/4 2.1` | 431 | yes | 16 | 0 |
+| `tak/4 2.2` | 430 | yes | 32 | 16 |
+| `tak/4 2.3` | 466 | yes | 48 | 32 |
+| `$answer` | 92 | yes | 0 | 48 |
+| `$no_more` | 51 | yes | 16 | 0 |
+| `start` | 647 | yes | 32 | 16 |
+| `redo` | 746 | NO | 32 | 16 |
+| `heap` | 98 | yes | 32 | 16 |
+| `bench` | 882 | yes | 48 | 32 |
+
+Thousands for one answer, the least of 20 runs of 400 answers:
+
+| `tak/4` begins at | Version | cycles:u | instructions:u | branch-misses:u | idq.mite_uops:u |
+|---:|---|---:|---:|---:|---:|
+| 0 mod 64 (as built) | before | 1753 | 8060 | 4.67 | 8 |
+| 0 mod 64 | now | 1748 | 8060 | 4.64 | 8 |
+| 16 mod 64 | before | 1741 | 8060 | 4.72 | 3.41 |
+| 16 mod 64 | now | 1747 | 8060 | 4.69 | 5 |
+| 32 mod 64 | before | 1778 | 8060 | 4.71 | 4.72 |
+| 32 mod 64 | now | 1778 | 8060 | 4.75 | 3.92 |
+| 48 mod 64 | before | 1794 | 8060 | 4.74 | 4.26 |
+| 48 mod 64 (as built) | now | 1801 | 8060 | 4.79 | 6 |

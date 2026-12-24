@@ -1,0 +1,33 @@
+Mistakes planted in the finished app, one at a time (scripts/15-planted-in-the-app.ts 25). The run was ended after 20 of 34 on request.
+The first four rows are from commit 19765dd, the others from ca1311e. Two rows say "none"; the tests that were added for them are below.
+A test that takes three times as long as without a mistake counts as failed, so on a busy machine this column can name too many.
+
+| Left out or changed | Random programs of 25 without goals as terms | of 25 with them | the same, each collection compared with the host's | Tests that fail |
+|---|---:|---:|---:|---|
+| nothing is wrong | 0 | 0 | 0 | none |
+| root: the environments of the call | 14 | 23 | 25 | collect: each place, collect: benchmark, collect: long and deep, programs: one after the other, errors: outside of the heap, errors: full memory is an, errors: errors and collections |
+| root: arguments from the eighth on | 0 | 0 | 0 | collect: each place |
+| live: words without a value are listed | 5 | 4 | 4 | collect: each place, collect: benchmark, collect: long and deep, programs: arithmetic gives, errors: outside of the heap, errors: pile up, errors: errors and collections |
+| root: the variables of the query | 4 | 2 | 6 | collect: each place, collect: benchmark, errors: full memory, errors: errors and collections |
+| root: the arguments in choice points | 4 | 6 | 9 | collect: each place, collect: benchmark, errors: constant memory, errors: full memory, errors: errors and collections |
+| live: a variable of the k-th chunk is missing if a later chunk has it too | 4 | 0 | 0 | collect: each place, collect: benchmark |
+| order: the trail before the call is marked | 0 | 0 | 0 | collect: each place |
+| an entry stays although its variable is younger than the choice point | 0 | 0 | 0 | collect: each place |
+| HB stays | 0 | 0 | 6 | collect: each place, collect: benchmark, errors: errors and collections |
+| the heap is tested only where a predicate is called | 0 | 0 | 0 | programs: one after the other, errors: full memory |
+| catch/3: its choice point stays when the goal has no other answer | 0 | 0 | 0 | errors: constant memory |
+| catch/3: nobody asks for room for the term | 0 | 0 | 0 | none |
+| root: the arguments of the call | 14 | 18 | 20 | collect: each place, collect: benchmark, collect: long and deep, collect: heap whose, errors: constant memory, errors: full memory, errors: errors and collections |
+| root: the environments of choice points | 8 | 2 | 3 | collect: each place, collect: benchmark, errors: errors and collections |
+| live: only the first clause that is left counts | 7 | 2 | 2 | collect: each place |
+| order: a choice point is marked before its part of the trail | 0 | 0 | 0 | collect: each place, collect: benchmark |
+| a dropped entry does not reset its variable | 1 | 0 | 1 | collect: each place, collect: benchmark |
+| TR of the choice points stays | 0 | 0 | 0 | collect: each place, collect: benchmark, errors: full memory |
+| a goal that finds no room for its body does not begin again | 0 | 0 | 0 | none |
+| catch/3: its choice point goes although the goal has other answers | 0 | 0 | 0 | errors: takes an error only, errors: the arguments of, errors: arithmetic without, errors: errors and collections |
+
+By hand, after the tests were added:
+"a goal that finds no room for its body does not begin again":  collect: long and deep fails
+"catch/3: nobody asks for room for the term":                   collect: long and deep fails (memory access out of bounds)
+"findall/3: nobody asks for room for the answers":              errors: full memory fails
+"an error for full memory is written behind the term that is being thrown":   errors: pile up fails (8189: 2828 bytes)

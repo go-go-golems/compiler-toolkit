@@ -1,0 +1,20 @@
+| Program | Trial | Should be |
+|---|---|---|
+| a list of a million elements is marked | yes (7 collections) | yes |
+| a term nested 100,000 deep in its last argument | yes (5 collections) | yes |
+| a term nested 100,000 deep in its first argument | yes (5 collections) | yes |
+| the same, a million deep | yes (8 collections) | yes |
+| a list of 100,000 elements in a heap of 1 MB | STOPS: unreachable (4 collections) | yes |
+| a list that does not fit | STOPS: unreachable (4 collections) | E = resource_error(memory) |
+| garbage before a large findall/3 | STOPS: unreachable (0 collections) | yes |
+| answers beyond the side area | STOPS: unreachable (0 collections) | X = resource_error(memory) |
+| findall/3 with a term that contains itself | STOPS: unreachable (0 collections) | an error the program can catch |
+| throw/1 with a term that contains itself | STOPS: unreachable (0 collections) | an error the program can catch |
+| copying a term nested 100,000 deep in its first argument | STOPS: Maximum call stack size exceeded (5 collections) | yes |
+| a result of 29 bits | STOPS: unreachable (0 collections) | E = evaluation_error(int_overflow) |
+| a result of 33 bits | 100000000, _0, evaluation_error(int_overflow) (0 collections) | E = evaluation_error(int_overflow) |
+| a wrong list for the answers | _0, type_error(list,a) (0 collections) | E = type_error(list,a) |
+| a wrong end of the list for the answers | _0, type_error(list,[_1\|b]) (0 collections) | E = type_error(list,[_A\|b]) |
+| a goal that is a number | existence_error(procedure,/(-,0)) (0 collections) | E = type_error(callable,1) |
+| a loop that cuts in each step | STOPS: memory access out of bounds (1 collections) | yes |
+| terms written while a recursion of 40,000 steps ends | no (2 collections) | E = resource_error(memory) |

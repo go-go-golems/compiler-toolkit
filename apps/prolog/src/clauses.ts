@@ -8,14 +8,15 @@ export const COMPARE: Readonly<Record<string, string>> = {
   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
 };
 /** goals that only look */
-export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
+export const TESTS = new Set(['$no_list/1', 'var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2', '$throw/1',
+const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
+  '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$answers/2',
   ...[2, 3, 4, 5, 6, 7, 8].map(n => `$add/${n + 1}`)]);
 /** functions of compiled arithmetic. `$eval` gives the value of an expression that is a term, in the library */
-const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2', '$eval/1']);
+const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'rem/2', 'mod/2', '$eval/1']);
 /** the expressions of a goal that computes */
-const expressions = (g: Term): Term[] => keyOf(g) === 'is/2' ? args(g).slice(1) : g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name] ? g.args : [];
+export const expressions = (g: Term): Term[] => keyOf(g) === 'is/2' ? args(g).slice(1) : g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name] ? g.args : [];
 
 export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
@@ -58,14 +59,24 @@ export function checkGoals(goals: readonly Term[], at?: Position): void {
     for (const t of inside(g).flatMap(g => [g, ...expressions(g).flatMap(e => [...parts(e)])])) if (keyOf(t).startsWith('$')) throw new SourceError(`${keyOf(t)}: ${refusal('$')}`, at);
   }
 }
-/** Refuse arithmetic that has no code. */
-export function checkArithmetic({ body }: Clause): void {
-  const expression = (t: Term): void => {
-    if (t.type === 'cmp' ? !FUNCTIONS.has(keyOf(t)) : typeof (t as { value?: unknown }).value === 'string') throw new SourceError(keyOf(t) + ' is not a function here');
-    if (keyOf(t) !== '$eval/1') args(t).forEach(expression);
-  };
-  body.flatMap(expressions).forEach(expression);
+/** Has compiled arithmetic code for it? */
+export const isFunction = (t: Term): boolean => t.type === 'cmp' ? FUNCTIONS.has(keyOf(t)) : t.type === 'con' && typeof t.value === 'number';
+/** the smallest and the greatest value of an expression whose operands have 32 bits. A variable is a cell, which has 28 */
+export function bounds(t: Term): [number, number] {
+  if (t.type === 'con') return [t.value as number, t.value as number];
+  if (t.type === 'var') return [-(2 ** 27), 2 ** 27 - 1];
+  const [x, y = x] = args(t).map(within);
+  switch (keyOf(t)) {
+    case '-/1': return [-x[1], -x[0]];
+    case '+/2': return [x[0] + y[0], x[1] + y[1]];
+    case '-/2': return [x[0] - y[1], x[1] - y[0]];
+    case '*/2': { const all = [x[0] * y[0], x[0] * y[1], x[1] * y[0], x[1] * y[1]]; return [Math.min(...all), Math.max(...all)]; }
+  }
+  return [-(2 ** 31), 2 ** 31 - 1];
 }
+export const has32 = ([low, high]: [number, number]): boolean => low >= -(2 ** 31) && high < 2 ** 31;
+/** the same of a result that has been tested */
+export const within = (t: Term): [number, number] => { const [low, high] = bounds(t); return [Math.max(low, -(2 ** 31)), Math.min(high, 2 ** 31 - 1)]; };
 /** the constructs that a cut reaches through, up to the clause around them */
 const OPEN = new Set([',/2', ';/2', '->/2']);
 /** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */

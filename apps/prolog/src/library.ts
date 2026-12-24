@@ -12,7 +12,9 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(n => [`call/${n + 1}`, `Run a goal with ${n === 1 ? 'one more argument' : n + ' more arguments'}.`])),
   'once/1': 'Run a goal for its first answer only.',
   '\\+/1': 'Succeed if the goal has no answer.',
-  'throw/1': 'End the run with a term as the error.',
+  'catch/3': 'Run a goal. If it throws a term that can be made equal to the second argument, run the third one instead.',
+  'throw/1': 'Leave all goals up to the catch/3 that takes this term. If there is none, the run ends with it as the error.',
+  'findall/3': 'Collect copies of a term, one for each answer of a goal.',
   'true/0': 'Succeed.',
   'fail/0': 'Fail.',
   '=/2': 'Make two terms equal by giving values to variables.',
@@ -64,6 +66,18 @@ once(G) :- call(G), !.
 
 throw(E) :- nonvar(E), !, '$throw'(E).
 throw(_) :- '$throw'(error(instantiation_error, _)).
+
+catch(G, C, R) :- '$in_findall'(S), '$catch'(G, C, R, S).
+'$catch'(G, _, _, _) :- '$barrier'(Before), '$newest'(Frame), call(G), '$leave'(Frame, Before).
+'$catch'(_, C, R, S) :- '$thrown', '$ask', '$caught'(C, R, S).
+'$caught'(C, R, S) :- '$ball'(E, S), '$handle'(E, C, R).
+'$handle'(E, E, R) :- !, call(R).
+'$handle'(E, _, _) :- '$throw'(E).
+findall(_, _, L) :- '$no_list'(L), !, throw(error(type_error(list, L), _)).
+findall(T, G, L) :- '$side'(S), '$findall'(T, G, L, S).
+'$findall'(T, G, _, S) :- call(G), '$push'(T, S), fail.
+'$findall'(_, _, L, S) :- '$ask'(S), '$collected'(L, S).
+'$collected'(L, S) :- '$answers'(R, S), L = R.
 
 X = X.
 true.

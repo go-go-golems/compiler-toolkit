@@ -3,6 +3,8 @@ import { answers, compile, engines, optimize, readProgram, Uncaught, writeq } fr
 import type { Clause, Options, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
 import { vars } from '../src/clauses.ts';
+import { watched } from './collector.ts';
+import type { Seen } from './collector.ts';
 import { small } from './conform.ts';
 import { hasCycle, Prolog, reference, show, text } from './reference.ts';
 import { smaller } from './smaller.ts';
@@ -28,8 +30,8 @@ function random(seed: number) {
   function program() {
     const clauses: Clause[] = [], arity: Record<string, number> = {};
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
-      const n = arity[p + l] = 1 + int(3);
-      for (let j = 1 + int(4); j > 0; j--) {
+      const n = arity[p + l] = 1 + int(3), count = 1 + int(4);
+      for (let j = 0; j < count; j++) {
         const vs = ['X', 'Y', 'Z', 'U', 'W'].map(variable);
         const term = (d: number): Term => {
           const x = next();
@@ -47,7 +49,8 @@ function random(seed: number) {
           const q = pick(['p', 'q']) + int(l);
           return cmp(q, ...list(arity[q], () => term(2)));
         };
-        clauses.push({ head: cmp(p + l, ...list(n, () => term(3))), body: list(int(l ? 5 : 3), () => goal(2)) });
+        const fails = l > 0 && j === 0 && count > 1 && next() < .3;                    // only the clauses behind it read the arguments
+        clauses.push({ head: cmp(p + l, ...list(n, () => fails ? variable('_') : term(3))), body: [...list(int(l ? 5 : 3), () => goal(2)), ...fails ? [cmp('=', con(1), con(2))] : []] });
       }
     }
     const vs = [variable('A'), variable('B')], args = list(arity.p3, () => pick([...vs, con(1)]));
@@ -56,29 +59,37 @@ function random(seed: number) {
   return { next, pick, program };
 }
 
-/** Compare `count` programs with the book's machine: all answers, in order. Returns how many could be compared. */
-export function compare(engine: keyof typeof engines, seed: number, count: number): number {
-  const r = random(seed);
-  let compared = 0;
+const OPTIONS: readonly Options[] = [{}, { heapTop: 'global' }, { index: false }, { shallow: false }, { collect: false }];
+/** What an engine may say if the run has built a term that contains itself. Nothing else is a reason to leave a program out: `out of bounds` is what a freed cell leads to. */
+const CYCLE = /contains itself|call stack/;
+/** what was compared, why other programs were left out, and the collections of an engine that compares them, too (the option `watch`) */
+export interface Compared { compared: number; answers: number; errors: number; skipped: Record<string, number>; seen: Seen }
+const nothing = (): Compared => ({ compared: 0, answers: 0, errors: 0, skipped: {}, seen: { collections: 0, cells: 0, kept: 0 } });
+const skip = ({ skipped }: Compared, why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
+
+/** Compare `count` programs with the book's machine: all answers, in order. */
+export function compare(engine: keyof typeof engines, seed: number, count: number, more: Options = {}): Compared {
+  const r = random(seed), out = nothing();
   for (let i = 0; i < count; i++) {
     const { clauses, goals, vars } = r.program(), want = reference(clauses, goals, vars, 40);
-    const options = r.pick<Options>([{}, { heapTop: 'global' }, { index: false }, { shallow: false }]), optimized = r.next() < .6;
-    if (!want) continue;
-    const c = compile(clauses, goals, { ...small, ...options });
+    const options = r.pick(OPTIONS), optimized = r.next() < .6;
+    if (!want) { skip(out, 'the reference gives up'); continue; }
+    const c = compile(clauses, goals, { ...small, ...options, ...more });
     if (optimized) optimize(c);
-    const e = engines[engine](c.program, c.at.end);
+    const e = more.watch ? watched(c, out.seen) : engines[engine](c.program, c.at.end);
     let got: string[];
     try { got = answers(c, e, 40).map(text); }
-    catch (x) { if (/contains itself|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
+    catch (x) { const { message } = x as Error; if (!CYCLE.test(message)) throw x; skip(out, message); continue; }
     finally { e.close(); }
     assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
-    compared++;
+    out.compared++;
+    out.answers += got.length;
   }
-  return compared;
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
-/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates and throw/1. */
+/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, errors, catch/3, findall/3, a recursion r/3, and answers s/1 that wait. */
 export function sources(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f);
@@ -92,12 +103,23 @@ export function sources(next: () => number): () => { source: string; goal: strin
   };
   const simple = [() => `${pick(vs)} = ${term(2)}`, () => '!', () => '!', () => `( integer(X) -> ${pick(vs)} is X + 1 ; true )`, () => '( integer(Y), Y > 1 ; atom(Y) )', () => 'fail',
     ...[0, 1].map(() => () => `${pick(['var', 'nonvar', 'atom', 'integer', 'atomic'])}(${pick(vs)})`)];
+  const expression = (d: number): string => {
+    const x = next();
+    if (!d || x < .4) return pick(['0', '1', '2', '3', '40', ...vs, ...vs]);
+    return x < .47 ? pick(['a', 'foo(1, 2)', '- a', '(9999 * 9999)', 'f(X)', '- X']) : `(${expression(d - 1)} ${pick(['+', '-', '*', '//', 'mod', 'rem'])} ${expression(d - 1)})`;
+  };
+  const comparison = () => `${expression(1)} ${pick(['<', '=:=', '>=', '=\\='])} ${expression(1)}`;
   /** a goal of layer l with at most d constructs around each other */
   const goal = (l: number, d: number): string => {
     const x = next(), g = () => goal(l, d - 1), v = 'G' + ++fresh;
     /** a goal whose cuts are local: often with something behind the cut */
     const own = () => next() < .4 ? `${next() < .4 ? '!' : g()}, ${g()}` : g();
-    if (x < .2) return pick(simple)();
+    if (x < .13) return pick(simple)();
+    if (x < .16) return next() < .5 ? `${pick(vs)} is ${expression(2)}` : comparison();
+    if (x < .18) return `throw(${pick(['a', term(1), term(2)])})`;
+    // The goal of a catch/3 is often a plain call, which leaves choices open, and what stands behind it throws, too.
+    if (d && x < .22) return `catch(( ${next() < .4 ? goal(l, 0) : own()} ), ${pick(['a', term(1), 'error(E, _)', 'E', '_'])}, ( ${g()} ))${next() < .3 ? `, ${goal(l, 0)}` : ''}`;
+    if (d && x < .25) return `findall(${term(1)}, ( ${own()} ), ${pick([...vs, 'L', term(1)])})`;
     if (d && x < .28) return `( ${g()} ; ${g()} )`;
     if (d && x < .36) return `( ${own()} -> ${g()} ; ${g()} )`;
     if (d && x < .39) return `( ${own()} -> ${g()} )`;
@@ -111,6 +133,7 @@ export function sources(next: () => number): () => { source: string; goal: strin
     if (d && x < .71) return `call(${pick(["','", ';', '->'])}, ${g().replace(/^(!)$/, '($1)')}, ( ${g()} ))`;
     if (x < .72) return pick(['nosuch(X)', 'throw(X)', 'throw(oops(X, Y))', 'call(( true, 1 ))', 'call(nosuch, X)', 'call(Z)', 'call(Z, X)', 'X']);
     if (!l) return pick(['true', `${pick(vs)} = ${term(1)}`]);
+    if (l === 3 && next() < .2) return `r(${1 + int(8)}, ${term(1)}, ${term(1)})`;
     const q = pick(['p', 'q']) + int(l), n = arity[q], k = x < .82 ? int(n + 1) : n, all = list(n, () => term(1));
     return x < .82 ? `call(${[k ? `${q}(${all.slice(0, k).join(', ')})` : q, ...all.slice(k)].join(', ')})` : `${q}(${all.join(', ')})`;
   };
@@ -118,10 +141,18 @@ export function sources(next: () => number): () => { source: string; goal: strin
     const out: string[] = [];
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
       const n = arity[p + l] = 1 + int(3);
+      // First a clause that calls something and fails: only the clauses behind it read what it leaves alone.
+      if (next() < .25) out.push(`${p + l}(${list(n, () => pick(['_', '_', ...vs])).join(', ')}) :- ${list(1 + int(3), () => goal(l, 1)).join(', ')}, fail.`);
       for (let j = 1 + int(3); j > 0; j--)
-        out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + list(1 + int(l ? 4 : 2), () => goal(l, 3)).join(', ')}.`);
+        out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + [...next() < .15 ? [comparison(), '!'] : [], ...list(1 + int(l ? 4 : 2), () => goal(l, 3))].join(', ')}.`);
     }
-    return { source: out.join('\n'), goal: `p3(${['A', 'B', 'C'].slice(0, arity.p3).join(', ')})` };
+    // Most of the recursion only builds terms, on the way down and on the way back, so that it seldom fails at once.
+    const some = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
+    out.push(`r(0, ${head('X')}, ${head('Y')}).`, `r(N, ${head('X')}, ${head('Y')}) :- ${['N > 0', ...next() < .5 ? ['!'] : [], 'M is N - 1', ...some(2), `r(M, ${term(2)}, ${term(2)})`, ...some(3)].join(', ')}.`);
+    // Answers of findall/3 wait while the run goes back into a catch/3, and there it throws. What s/1 collects is always an answer of the program.
+    const caught = (d: number): string => `catch(( ${pick(vs)} = ${term(1)} ; ${d && next() < .5 ? caught(d - 1) : goal(1, 1)} ; ${pick(['throw(a)', 'X is a', goal(1, 1)])} ), ${pick(['_', 'a', 'E'])}, ( ${goal(1, 1)} ))`;
+    out.push(`s(L) :- findall(${term(2)}, ( ${next() < .3 ? `${goal(1, 1)}, ` : ''}${caught(1)}${next() < .3 ? `, ${caught(0)}` : ''} ), L).`);
+    return { source: out.join('\n'), goal: `( s(A) ; p3(${['A', 'B', 'C'].slice(0, arity.p3).join(', ')}) )` };
   };
 }
 
@@ -136,35 +167,37 @@ const most = 30;
 export function expected(p: Program): string[] | string {
   const system = new Prolog.System({ limit: 20000 }), goals = collected(p.goals), lines = written({ ...p, goals }).split('\n?- ');
   try { system.load(p.clauses.length ? lines[0] : ''); } catch { return 'refused by the reference'; }
-  const run = system.ask(lines.at(-1)!, { answers: most });
+  let run: ReturnType<typeof system.ask>;
+  try { run = system.ask(lines.at(-1)!, { answers: most }); } catch (e) { if (!/cyclic term/.test((e as Error).message)) throw e; return 'a term that contains itself'; }
   if (run.end === 'stopped') return 'no end';
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';
-  return [...values.map(text), ...run.end === 'error' ? ['error ' + text([run.error])] : []];
+  const error = run.end === 'error' ? ['error ' + text([run.error])] : [];
+  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error];
 }
 /** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
-export function found(p: Program, engine: string, options: Options, optimized: boolean): string[] | string {
+export function found(p: Program, engine: string, options: Options, optimized: boolean, seen?: Seen): string[] | string {
   const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
   if (optimized) optimize(c);
-  const e = engines[engine](c.program, c.at.end);
+  const e = options.watch ? watched(c, seen) : engines[engine](c.program, c.at.end);
   try { return answers(c, e, most).map(last); }
   catch (x) {
     if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term])];
     const { message } = x as Error;
-    return /contains itself|call stack|out of bounds/.test(message) ? message : ['trap ' + message];
+    return CYCLE.test(message) ? message : ['trap ' + message];
   } finally { e.close(); }
 }
 /** the outcome without the second argument of error/2, which the standard leaves open */
 const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
 
 /** Compare `count` programs with the textbook's complete system: all answers in order, and the error. A difference is reported with a small program. */
-export function compareGoals(engine: string, seed: number, count: number): { compared: number; answers: number; errors: number; skipped: Record<string, number> } {
-  const next = numbers(seed), program = sources(next), out = { compared: 0, answers: 0, errors: 0, skipped: {} as Record<string, number> };
+export function compareGoals(engine: string, seed: number, count: number, more: Options = {}): Compared {
+  const next = numbers(seed), program = sources(next), out = nothing();
   for (let i = 0; i < count; i++) {
     const { source, goal } = program(), p: Program = { clauses: readProgram(source).clauses, goals: readProgram(`q :- ${goal}.`).clauses[0].body };
-    const options = [{}, { heapTop: 'global' }, { index: false }, { shallow: false }][Math.floor(4 * next())] as Options, optimized = next() < .5;
-    const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);
-    if (typeof want === 'string' || typeof got === 'string') { out.skipped[got as string] = (out.skipped[got as string] ?? 0) + 1; continue; }
+    const options: Options = { ...OPTIONS[Math.floor(OPTIONS.length * next())], ...more }, optimized = next() < .5;
+    const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized, out.seen);
+    if (typeof want === 'string' || typeof got === 'string') { skip(out, got as string); continue; }
     if (same(got) !== same(want)) {
       const trapped = (xs: string[]) => !!xs.at(-1)?.startsWith('trap'), both = (p: Program) => {
         const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);

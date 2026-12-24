@@ -46,7 +46,7 @@ test('tokens with their places', () => {
 
 test('the clauses of the textbook\'s reader, for every program', () => {
   for (const source of programs.filter(p => !/module/.test(p))) assert.deepEqual(ours(source), theirs(source).clauses, source);
-  assert.equal(ours(LIBRARY).length, 43);
+  assert.equal(ours(LIBRARY).length, 54);
 });
 
 /** floats, and what only a larger subset can read */

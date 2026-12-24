@@ -1,0 +1,42 @@
+## The design (`05-cost.ts native 8`)
+
+| Program | Version | Instructions | Cycles, four layouts | Cycles against before, least / least | greatest / greatest |
+|---|---|---:|---:|---:|---:|
+| nrev | before | 29012 | 6357 6415 6461 6616 | 1.000 | 1.000 |
+| nrev | no collector | 29022 | 6366 6415 6511 6702 | 1.001 | 1.013 |
+| nrev | collector | 29584 | 6316 6676 6806 6915 | 0.993 | 1.045 |
+| tak | before | 8062149 | 1750868 1777895 1789541 1900255 | 1.000 | 1.000 |
+| tak | no collector | 8427935 | 1846034 1847729 1848356 1885533 | 1.054 | 0.992 |
+| tak | collector | 8535024 | 1868141 1887212 1888626 1913766 | 1.067 | 1.007 |
+| qsort | before | 48592 | 11163 11167 11785 12598 | 1.000 | 1.000 |
+| qsort | no collector | 49708 | 11278 11643 11695 13145 | 1.010 | 1.043 |
+| qsort | collector | 50087 | 11216 11229 11554 11857 | 1.005 | 0.941 |
+| queens | before | 5432674 | 1393446 1438404 1449183 1510804 | 1.000 | 1.000 |
+| queens | no collector | 5573711 | 1483259 1491384 1507037 1541404 | 1.064 | 1.020 |
+| queens | collector | 5602617 | 1514276 1516703 1518573 1526470 | 1.087 | 1.010 |
+| deriv | before | 8960 | 2047 2053 2054 2123 | 1.000 | 1.000 |
+| deriv | no collector | 8974 | 2044 2071 2076 2087 | 0.999 | 0.983 |
+| deriv | collector | 9056 | 2057 2066 2079 2094 | 1.005 | 0.986 |
+| zebra | before | 5842055 | 1760175 1785016 1796239 1805086 | 1.000 | 1.000 |
+| zebra | no collector | 5842076 | 1775628 1798502 1805345 1814545 | 1.009 | 1.005 |
+| zebra | collector | 5857332 | 1784177 1785596 1860184 1870301 | 1.014 | 1.036 |
+| primes | before | 93092 | 20133 20149 20293 20366 | 1.000 | 1.000 |
+| primes | no collector | 97888 | 21353 21411 21511 21587 | 1.061 | 1.060 |
+| primes | collector | 98426 | 21028 21055 21062 21346 | 1.044 | 1.048 |
+
+## With `02-frames-aside.patch`. Other programs were running: only the instructions can be used
+
+| Program | Version | Instructions | Cycles, four layouts | Cycles against before, least / least | greatest / greatest |
+|---|---|---:|---:|---:|---:|
+| tak | before | 8063753 | 2198018 2686889 2742219 2778350 | 1.000 | 1.000 |
+| tak | no collector | 8413652 | 2623417 2668283 2997078 3020431 | 1.194 | 1.087 |
+| tak | collector | 8520744 | 2384250 2496105 2977976 3136852 | 1.085 | 1.129 |
+| qsort | before | 48591 | 16188 16850 16866 17146 | 1.000 | 1.000 |
+| qsort | no collector | 50161 | 15862 15961 17142 17617 | 0.980 | 1.027 |
+| qsort | collector | 50539 | 16609 17506 17823 18185 | 1.026 | 1.061 |
+| queens | before | 5433398 | 1991201 1999686 2054933 2095247 | 1.000 | 1.000 |
+| queens | no collector | 5623647 | 2116167 2140876 2145885 2205197 | 1.063 | 1.052 |
+| queens | collector | 5652568 | 1946763 1965882 2000529 2162655 | 0.978 | 1.032 |
+| primes | before | 93116 | 23329 24321 28243 29179 | 1.000 | 1.000 |
+| primes | no collector | 97575 | 27153 29711 32209 34287 | 1.164 | 1.175 |
+| primes | collector | 98134 | 27808 29047 31648 32699 | 1.192 | 1.121 |

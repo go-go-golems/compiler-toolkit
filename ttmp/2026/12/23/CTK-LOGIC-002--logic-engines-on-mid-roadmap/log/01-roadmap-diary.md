@@ -671,3 +671,23 @@ I submitted the whole round a second time (`r12529`) and cancelled it after 40 o
 - `r12532`, the narrowed checkpoint on `9c4372f`: PASS, 177 items on both machines. Only documents changed after it.
 - [#146](https://github.com/go-go-golems/compiler-toolkit/pull/146) is a draft on top of #144. Its last commits have `[skip ci]`: GitHub's test job takes about two hours, and has to run after `main` is merged into the branch, which is after #144.
 - The report "What a finished part takes for granted about the others" is in the vault, with a section on the long random round.
+
+## Step 31: Everything is merged, and the reports say so
+
+Phases 2 to 4 are in `main` (#144, #146), and so is #143 of another session. The ten tickets of the two engines are closed. The vault has a report on #139 and #143, which had none, and the reports on phases 2, 3 and 4 no longer say that the work is not in `main`.
+
+### Prompt Context
+
+**User prompts (verbatim):** "ok, everythiing is merged, rebase and whatever. Anything after this?", then "we're good. anything you haven't written up in a vault report yet?", then "ok, write the report, update the ones that should.", then "you don't need to wait on GH"
+
+### What I did
+
+- Moved the worktrees to `8641b84`. The type checks of the toolkit, `apps/datalog`, `apps/prolog`, `apps/sqlite` and `apps/hm` pass there, and three tests by name.
+- New report in the vault: "What an operation needs besides its arguments" (CTK-HDL-001 and CTK-REGIONS-001). Its script runs the toolkit before and after both reviews and is stored beside it.
+- The report on the built-in predicates has a Section 9.5 on `bagof/3` and `'$v'/1`, with the output of the old and the new code.
+- Status of the reports on phases 2, 3 and 4.
+
+### What was not done
+
+- GitHub's test job on `main` at `8641b84` was still running. I stopped waiting for it, as the user said. It is the first full run of #143 and #146 together.
+- The planted mistakes of CTK-PROLOG-002, CTK-DATALOG-003 and CTK-DATALOG-004 were not repeated on the merged code (step 28 says so). The report on phase 2 names this now.

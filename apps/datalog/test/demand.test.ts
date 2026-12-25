@@ -66,7 +66,7 @@ test('best values stay whole, and the rules that read them ask only for what the
     ['two', ['a', null], ['near'], ''], ['two', ['c', null], ['near'], ''], ['off', ['b', null], ['near'], 'bd'], ['after', [null, 'b', null], ['near'], 'cb1'],
   ] as [string, (Value | null)[], string[], string][]) {
     const question = { name, args }, g = withMid(withQuestion(datalog.compiler(source), question), { rows: 64 }), asked = g.get('asked').predicates.filter(p => !p.input);
-    assert.deepEqual([asked.filter(p => p.best).map(p => p.name), asked.filter(p => !/ /.test(p.name)).map(p => p.name)], [whole, whole]);
+    assert.deepEqual([asked.filter(p => p.aggregate).map(p => p.name), asked.filter(p => !/ /.test(p.name)).map(p => p.name)], [whole, whole]);
     for (const db of [datalog.open(g.get('program')), open(g.get('mid'))]) {
       const rows = db.relation(answersOf(question)).rows().filter(r => r.every((x, i) => args[i] === null || args[i] === x));
       assert.equal(rows.map(r => r.join('')).sort().join(' '), want, name + args);
@@ -75,7 +75,7 @@ test('best values stay whole, and the rules that read them ask only for what the
 });
 
 test('random programs, questions and batches: the answers are those of the full evaluation', () => {
-  for (const [seed, features] of [[11, {}], [12, { not: true }], [13, { not: true, best: true }]] as const) {
+  for (const [seed, features] of [[11, {}], [12, { not: true }], [13, { not: true, best: true }], [14, { not: true, best: true, sums: true }]] as const) {
     const { asked, answered } = questions(seed, 250, features);
     assert.ok(asked > 450 && answered > 150, `${asked} asked, ${answered} with answers`);
   }

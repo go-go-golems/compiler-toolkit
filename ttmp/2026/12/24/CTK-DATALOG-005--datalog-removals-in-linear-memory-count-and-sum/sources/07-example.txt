@@ -1,0 +1,18 @@
+at first: 6 rows, rebuild, lost 0, doubts 0, out 0, back 0
+  number     0    1    2    3    4    5
+  row       ab   bc   cb   ac   cc   bb
+  fate       0    0    0    0    0    0
+  link       0    0    0    0    0    0
+
+- edge(a,b): 6 rows, repair, lost 2, doubts 2, out 1, back 1
+  number     0    1    2    3    4    5    6    7
+  row       ab   bc   cb   ac   cc   bb    -   ab
+  fate       7    0    0 mark    0    0    7    0
+  link       0    0    0    0    0    0    0    1
+          dead                          dead
+- edge(a,c): 4 rows, repair, lost 3, doubts 2, out 2, back 0
+  number     0    1    2    3    4    5    6    7    8
+  row       ab   bc   cb   ac   cc   bb    -   ab    -
+  fate       7    0    0    9    0    0    7    9    9
+  link       0    0    0    0    0    0    0    1    0
+          dead           dead           dead dead dead

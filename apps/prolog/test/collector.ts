@@ -5,21 +5,24 @@ import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import type { Compiled, Engine } from '../src/index.ts';
 
-const REF = 0, LIS = 2, IMM = 3;
+const REF = 0, STR = 1, LIS = 2, IMM = 3, WAIT = 15;
 /** the machine when a collection begins: the number of arguments, E, CP, B, TR and H */
 interface State { n: number; e: number; cp: number; b: number; tr: number; h: number }
 
 /** what a collection has to find, and what the memory has to be behind it */
 export function collected(c: Compiled, m: DataView, { n, e, cp, b, tr, h }: State) {
-  const { at } = c, word = (a: number) => m.getInt32(a, true), needed = new Set<number>(), reset = new Set<number>(), outside: number[] = [];
-  const cell = (a: number) => reset.has(a) ? a : word(a);
+  /** `reset`: the cells that a collection resets, and what they contain then */
+  const { at } = c, word = (a: number) => m.getInt32(a, true), needed = new Set<number>(), reset = new Map<number, number>(), outside: number[] = [];
+  const cell = (a: number) => reset.get(a) ?? word(a);
+  /** The variable at p has goals: the address that its own word leads to, or 0 if the word is something else */
+  const own = (v: number) => (v & 15) === WAIT && v >>> 2 >= at.heap && v >>> 2 < at.env ? v >>> 2 & -4 : 0;
   const reach = (value: number) => {
     for (const todo = [value]; todo.length;) {
-      const v = todo.pop()!, tag = v & 3, a = v - tag, count = tag === IMM ? 0 : tag === REF ? 1 : tag === LIS ? 2 : (cell(a) >>> 4 & 255) + 1;
+      const next = todo.pop()!, v = own(next) ? own(next) - 4 + STR : next, tag = v & 3, a = v - tag, count = tag === IMM ? 0 : tag === REF ? 1 : tag === LIS ? 2 : (cell(a) >>> 4 & 255) + 1;
       for (let x = a; x < a + 4 * count; x += 4) if (!needed.has(x)) { needed.add(x); todo.push(cell(x)); }
     }
   };
-  const root = (a: number) => { outside.push(a); reach(word(a)); };
+  const NIL = c.symbols.constant('[]'), root = (a: number) => { outside.push(a); reach(word(a)); };
   /** the table of live words: how many bytes of arguments, and the distances of the words with cells */
   const record = (slot: number) => {
     const live: number[] = [], at0 = word(at.info + 4 * slot);
@@ -35,8 +38,14 @@ export function collected(c: Compiled, m: DataView, { n, e, cp, b, tr, h }: Stat
   for (let x = b, end = tr; x !== at.choice;) {
     const { size, live } = record(word(x)), begin = word(x + 12), top = word(x + 16);
     for (; end > begin; end -= 4) {
-      const r = word(end - 4);
-      if (r < top) if (needed.has(r)) kept.push(r); else reset.add(r);
+      const entry = word(end - 4), kind = entry & 3, r = entry - kind;
+      if (r >= top) continue;
+      if (needed.has(r)) {                                // a variable with goals that got a value: going back needs its record
+        kept.push(entry);
+        if (kind === 1) reach(r - 4 + STR);
+      } else if (kind === 0) reset.set(r, r);
+      else if (kind === 1) { reset.set(r, r << 2 | WAIT); reset.set(r + 8, NIL); }
+      else reset.set(r, cell(cell(r) - STR + 4));         // without the goal that was added last
     }
     choices.push({ b: x, top, behind: kept.length });
     for (const o of live) root(x - o);
@@ -45,9 +54,9 @@ export function collected(c: Compiled, m: DataView, { n, e, cp, b, tr, h }: Stat
   }
   const marked = [...needed].sort((x, y) => x - y), to = new Map(marked.map((a, i) => [a, at.heap + 4 * i]));
   assert.ok(marked.every(a => a >= at.heap && a < h), 'no root leads out of the heap');
-  const moved = (v: number) => (v & 3) === IMM ? v : to.get(v & -4)! + (v & 3);
+  const moved = (v: number) => own(v) ? to.get(own(v))! << 2 | WAIT : (v & 3) === IMM ? v : to.get(v & -4)! + (v & 3);
   return {
-    marked, heap: marked.map(a => moved(cell(a))), outside: new Map(outside.map(a => [a, moved(word(a))])), trail: kept.reverse().map(r => to.get(r)!),
+    marked, heap: marked.map(a => moved(cell(a))), outside: new Map(outside.map(a => [a, moved(word(a))])), trail: kept.reverse().map(r => to.get(r & -4)! + (r & 3)),
     choices: choices.map(({ b, top, behind }) => ({ b, h: at.heap + 4 * marked.filter(a => a < top).length, tr: at.trail + 4 * (kept.length - behind) })),
   };
 }

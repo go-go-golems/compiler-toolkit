@@ -2,13 +2,11 @@ import { copyValue } from './parser.ts';
 import type { Row, Value } from './parser.ts';
 import type { Predicate } from './resolve.ts';
 
-/** What a batch for any open database can do. */
-export interface Insertions {
+/** The edits of one batch, for either database. If it has several for one fact, the last one counts. */
+export interface Batch {
   insert(name: string, ...row: Value[]): this;
-  use(edit: (batch: this) => void): this;
-}
-export interface Batch extends Insertions {
   remove(name: string, ...row: Value[]): this;
+  use(edit: (batch: this) => void): this;
 }
 
 /** Checks the edits of a batch and hands them on. Nothing else happens before the callback has returned. */

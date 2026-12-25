@@ -9,6 +9,7 @@ export { answers, solutions } from './run.ts';
 export type { Tell } from './run.ts';
 export { trace } from './trace.ts';
 export type { Call } from './trace.ts';
+export { waiting } from './wait.ts';
 export { Operators, readGoal, readProgram } from './reader.ts';
 export type { Fixity, Flags, Mistake, Operator, OperatorType, Source } from './reader.ts';
 export { naming, write, writeBinding, writeCanonical, writeq } from './writer.ts';

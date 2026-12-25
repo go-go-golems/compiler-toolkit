@@ -1,10 +1,11 @@
 // The same plans in the database and in linear memory as Wasm: npm run -s speed -w apps/datalog
 // `first` is the first evaluation, the best of three. The database's includes loading the facts. For Wasm it is the time
 // in generated code, and `with everything` adds the optimizer, the module, loading the facts and reading all rows back.
-// `one edge` is the median of 30 batches with one new edge each.
+// `one edge` is the median of 30 batches with one new edge each, and `one less` that of the batches that remove them again.
+// The first removal takes longer, in both.
 import { mid } from '@go-go-golems/ctk-mid';
 import { datalog } from '../src/index.ts';
-import type { Insertions } from '../src/index.ts';
+import type { Batch } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import { numbers } from '../test/random.ts';
 
@@ -28,10 +29,10 @@ for (const [name, rules, nodes] of [
   let db = datalog.open(program), linear = open(lowered, { plan });
   const first = best(() => timed(() => { db = datalog.open(program); })), wasm = best(() => (linear = open(lowered, { plan })).report.ms);
   const everything = best(() => timed(() => open(lowered, { plan }).relation(relation).rows())), { size } = db.relation(relation);
-  const each = (db: { apply(edit: (b: Insertions) => void): unknown }) => later.map(e => timed(() => db.apply(b => b.insert('edge', ...e)))).sort((a, b) => a - b);
-  const updates = each(db), inserts = each(linear);
+  const each = (db: { apply(edit: (b: Batch) => void): unknown }, what: 'insert' | 'remove') => later.map(e => timed(() => db.apply(b => b[what]('edge', ...e)))).sort((a, b) => a - b);
+  const updates = each(db, 'insert'), inserts = each(linear, 'insert'), less = [db, linear].map(d => each(d, 'remove'));
   if (db.relation(relation).size !== linear.relation(relation).size) throw Error('different sizes');
   table.push({ program: name, nodes, edges: 2 * nodes, rows: size, 'database, first': ms(first), 'Wasm, first': ms(wasm), 'with everything': ms(everything),
-    'database, one edge': ms(updates[15]), 'Wasm, one edge': ms(inserts[15]), 'Wasm, all 30': ms(inserts.reduce((a, b) => a + b)) });
+    'database, one edge': ms(updates[15]), 'Wasm, one edge': ms(inserts[15]), 'database, one less': ms(less[0][15]), 'Wasm, one less': ms(less[1][15]) });
 }
 console.table(table);

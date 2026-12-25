@@ -1,0 +1,247 @@
+# npm run -s fuzz -w apps/datalog -- 72 120, with the code of part B (src as in 81e9e7e)
+
+plain programs
+updated databases beside new ones: {
+  programs: 120,
+  refused: 0,
+  endless: 0,
+  failed: 0,
+  batches: 480,
+  rows: 25932,
+  added: 1535,
+  removed: 497,
+  repaired: 466,
+  'gave up': 332,
+  'started again': 0,
+  improved: 0,
+  'not in the textbook': 0,
+  memory: 240,
+  'memory repaired': 87,
+  'memory gave up': 37,
+  'memory restarts': 3
+}
+linear memory beside both: {
+  programs: 120,
+  batches: 480,
+  added: 1576,
+  removed: 0,
+  matches: 7942,
+  'more matches': 0,
+  'only gained': 0,
+  'negated and lost': 0,
+  'sums again': 0,
+  restarts: 240,
+  snapshots: 9600,
+  endless: 0,
+  failed: 0,
+  'too large': 0
+}
+questions: { programs: 120, asked: 240, answered: 158 }
+
+plain programs with not
+updated databases beside new ones: {
+  programs: 120,
+  refused: 0,
+  endless: 0,
+  failed: 0,
+  batches: 480,
+  rows: 26529,
+  added: 1733,
+  removed: 638,
+  repaired: 1394,
+  'gave up': 883,
+  'started again': 0,
+  improved: 0,
+  'not in the textbook': 0,
+  memory: 240,
+  'memory repaired': 208,
+  'memory gave up': 106,
+  'memory restarts': 9
+}
+linear memory beside both: {
+  programs: 120,
+  batches: 480,
+  added: 1623,
+  removed: 41,
+  matches: 8844,
+  'more matches': 13,
+  'only gained': 51,
+  'negated and lost': 5,
+  'sums again': 0,
+  restarts: 338,
+  snapshots: 12000,
+  endless: 0,
+  failed: 0,
+  'too large': 0
+}
+questions: { programs: 120, asked: 240, answered: 133 }
+
+plain programs with best
+updated databases beside new ones: {
+  programs: 115,
+  refused: 0,
+  endless: 5,
+  failed: 14,
+  batches: 446,
+  rows: 27950,
+  added: 1981,
+  removed: 653,
+  repaired: 920,
+  'gave up': 544,
+  'started again': 33,
+  improved: 147,
+  'not in the textbook': 0,
+  memory: 190,
+  'memory repaired': 126,
+  'memory gave up': 51,
+  'memory restarts': 5
+}
+linear memory beside both: {
+  programs: 118,
+  batches: 411,
+  added: 1474,
+  removed: 185,
+  matches: 13684,
+  'more matches': 3,
+  'only gained': 13,
+  'negated and lost': 0,
+  'sums again': 0,
+  restarts: 290,
+  snapshots: 10580,
+  endless: 2,
+  failed: 35,
+  'too large': 12
+}
+questions: { programs: 116, asked: 232, answered: 146 }
+
+plain programs with not with best
+updated databases beside new ones: {
+  programs: 113,
+  refused: 5,
+  endless: 2,
+  failed: 12,
+  batches: 440,
+  rows: 24368,
+  added: 1655,
+  removed: 664,
+  repaired: 1467,
+  'gave up': 792,
+  'started again': 84,
+  improved: 93,
+  'not in the textbook': 0,
+  memory: 217,
+  'memory repaired': 250,
+  'memory gave up': 83,
+  'memory restarts': 5
+}
+linear memory beside both: {
+  programs: 119,
+  batches: 438,
+  added: 1445,
+  removed: 150,
+  matches: 13536,
+  'more matches': 6,
+  'only gained': 42,
+  'negated and lost': 4,
+  'sums again': 0,
+  restarts: 313,
+  snapshots: 11140,
+  endless: 1,
+  failed: 23,
+  'too large': 8
+}
+questions: { programs: 119, asked: 238, answered: 134 }
+
+plain programs with sums
+updated databases beside new ones: {
+  programs: 120,
+  refused: 0,
+  endless: 0,
+  failed: 0,
+  batches: 480,
+  rows: 27708,
+  added: 2068,
+  removed: 963,
+  repaired: 1277,
+  'gave up': 670,
+  'started again': 0,
+  improved: 504,
+  'not in the textbook': 0,
+  memory: 240,
+  'memory repaired': 230,
+  'memory gave up': 74,
+  'memory restarts': 8
+}
+linear memory beside both: {
+  programs: 120,
+  batches: 480,
+  added: 2152,
+  removed: 382,
+  matches: 12113,
+  'more matches': 40,
+  'only gained': 42,
+  'negated and lost': 0,
+  'sums again': 94,
+  restarts: 338,
+  snapshots: 12000,
+  endless: 0,
+  failed: 0,
+  'too large': 0
+}
+questions: { programs: 120, asked: 240, answered: 157 }
+
+plain programs with not with best with sums
+updated databases beside new ones: {
+  programs: 111,
+  refused: 7,
+  endless: 2,
+  failed: 17,
+  batches: 427,
+  rows: 27067,
+  added: 2325,
+  removed: 1144,
+  repaired: 2064,
+  'gave up': 1002,
+  'started again': 57,
+  improved: 369,
+  'not in the textbook': 0,
+  memory: 191,
+  'memory repaired': 240,
+  'memory gave up': 108,
+  'memory restarts': 15
+}
+linear memory beside both: {
+  programs: 117,
+  batches: 425,
+  added: 1879,
+  removed: 528,
+  matches: 17234,
+  'more matches': 35,
+  'only gained': 51,
+  'negated and lost': 2,
+  'sums again': 53,
+  restarts: 367,
+  snapshots: 13008,
+  endless: 3,
+  failed: 28,
+  'too large': 12
+}
+questions: { programs: 117, asked: 234, answered: 115 }
+
+weights of any sign beside a naive evaluation: { programs: 120, endless: 25, rows: 1460 }
+distances beside three loops: {
+  graphs: 120,
+  batches: 960,
+  rows: 15432,
+  'negative weights': 566,
+  better: 642,
+  removed: 2539
+}
+hundreds of rounds, beside Bellman and Ford: {
+  graphs: 120,
+  batches: 431,
+  endless: 43,
+  'over 64 rounds': 144,
+  'over 128': 71,
+  longest: 382
+}

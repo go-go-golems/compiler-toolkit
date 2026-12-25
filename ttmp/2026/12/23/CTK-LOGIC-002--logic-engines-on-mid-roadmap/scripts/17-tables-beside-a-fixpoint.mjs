@@ -2,7 +2,10 @@
 // Random rules for predicates that all may call each other, first goal included, so most programs would run forever without tables.
 // The rows are asked in several ways: all at once, one after another with other questions before, with an error in between, and
 // with tables that are forgotten while they are read.
-// node --conditions=ctk-source --stack-size=4000 17-tables-beside-a-fixpoint.mjs WORKTREE SEED SECONDS [ENGINE…]
+// With WAITS=1 the same rules have goals that wait (CTK-PROLOG-006): a test stands somewhere in front as dif/2, when/2 or freeze/2, a
+// goal can wait for a variable that another one binds, and so asks its tables while it is woken, and a question can have a condition.
+// The rows stay the same, except for those that the condition of the question takes away.
+// [WAITS=1] node --conditions=ctk-source --stack-size=4000 17-tables-beside-a-fixpoint.mjs WORKTREE SEED SECONDS [ENGINE…]
 import { pathToFileURL } from 'node:url';
 const [root, seed = '1', seconds = '60', ...named] = process.argv.slice(2);
 const { prolog } = await import(pathToFileURL(`${root}/apps/prolog/src/index.ts`).href);
@@ -34,6 +37,24 @@ function program(w) {
 const TEXT = { '<': (a, b) => `${a} < ${b}`, '\\==': (a, b) => `${a} \\== ${b}`, or: (a, b, k) => `( ${a} = ${k} ; ${b} = ${k} )`, next: (a, b) => `${b} =:= (${a} + 1) mod 2`, none: (a, b, edge) => `\\+ ${edge}(${a}, ${b})` };
 const goal = edge => ([name, ...xs]) => TEXT[name] ? TEXT[name](...xs, ...name === 'none' ? [edge] : []) : `${name === 'edge' ? edge : name}(${xs.join(', ')})`;
 
+const waits = !!process.env.WAITS, count = { tests: 0, goals: 0, questions: 0 };
+/** the goals of a rule as text */
+function body(goals, edge) {
+  const say = goal(edge);
+  if (!waits) return goals.map(say);
+  const asks = goals.filter(g => !TEXT[g[0]]), later = new Set(), names = g => g.slice(1).filter(x => typeof x === 'string');
+  for (const g of asks) if (random(3) === 0 && names(g).length) {
+    const v = pick(names(g));
+    if (asks.some(h => h !== g && !later.has(h) && names(h).includes(v)) && ![...later].some(h => h.on && names(g).includes(h.on) && !asks.some(o => o !== g && !later.has(o) && names(o).includes(h.on)))) { g.on = v; later.add(g); count.goals++; }
+  }
+  const out = asks.map(g => g.on ? `freeze(${g.on}, ${say(g)})` : say(g));
+  for (const g of goals.filter(g => TEXT[g[0]])) {
+    const [, a, b] = g, test = say(g);
+    count.tests++;
+    out.splice(random(out.length + 1), 0, g[0] === 'or' ? test : pick([g[0] === '\\==' ? `dif(${a}, ${b})` : `when(ground(${a}-${b}), ${test})`, `when(( nonvar(${a}), nonvar(${b}) ), ${test})`, `freeze(${a}, freeze(${b}, ${test}))`]));
+  }
+  return out;
+}
 /** the rows: rounds over all rules until no set has grown */
 function solve({ edges, rules, tabled }) {
   const sets = new Map([['edge', new Map(edges.map(e => [e.join(), e]))], ...tabled.map(p => [p, new Map()])]);
@@ -65,7 +86,7 @@ while (performance.now() < until) {
   for (const [w, t] of worlds.entries()) {
     const { n, edge, edges, rules, tabled } = t, sets = solve(t), some = () => pick(tabled);
     texts.push(`:- table ${tabled.map(p => p + '/2').join(', ')}, broken${w}/1.\n:- dynamic(${edge}/2).\n${edges.map(e => `${edge}(${e.join(', ')}).`).join(' ')}
-${tabled.map(p => rules.filter(r => r.p === p).map(({ head, goals }) => `${p}(${head.join(', ')}) :- ${goals.map(goal(edge)).join(', ')}.`).join('\n')).join('\n')}
+${tabled.map(p => rules.filter(r => r.p === p).map(({ head, goals }) => `${p}(${head.join(', ')}) :- ${body(goals, edge).join(', ')}.`).join('\n')).join('\n')}
 broken${w}(X) :- ${some()}(X, _), burn.
 broken${w}(X) :- broken${w}(Y), burn, ${some()}(Y, X), burn.
 after_error${w}(N, G, X, Y, L) :- fill(N), ( catch(broken${w}(_), empty, true) -> true ; true ), fill(0), findall(X-Y, G, L).
@@ -73,13 +94,15 @@ while_read${w}(G, X, Y, L) :- findall(X-Y, ( G, abolish_all_tables, ( ${some()}(
     for (let k = 0; k < 5; k++) {
       const p = some(), [a, b] = [0, 1].map(() => random(4) ? undefined : random(n)), [x, y] = [a ?? 'X', b ?? 'Y'], same = a === undefined && b === undefined && random(6) === 0;
       const g = `${p}(${x}, ${same ? 'X' : y})`, way = pick(['pairs(', 'pairs(', `after_error${w}(${1 + random(9)}, `, `while_read${w}(`]);
-      questions.push([`${way}${g}, ${x}, ${same ? 'X' : y}, L${questions.length + 100})`, [...sets.get(p).values()].filter(r => (a === undefined || r[0] === a) && (b === undefined || r[1] === b) && (!same || r[0] === r[1])).map(r => r.join('-')).sort()]);
+      const not = waits && x === 'X' && random(3) === 0 ? random(n) : undefined;
+      if (not !== undefined) count.questions++;
+      questions.push([`${way}${not === undefined ? g : `( ${pick([`dif(X, ${not})`, `freeze(X, X \\== ${not})`])}, ${g} )`}, ${x}, ${same ? 'X' : y}, L${questions.length + 100})`, [...sets.get(p).values()].filter(r => (a === undefined || r[0] === a) && (b === undefined || r[1] === b) && (!same || r[0] === r[1]) && r[0] !== not).map(r => r.join('-')).sort()]);
     }
   }
   const text = `:- dynamic(fuel/1).\nfuel(0).
 burn :- retract(fuel(N)), M is N - 1, assertz(fuel(M)), ( M =:= 0 -> throw(empty) ; true ).
 fill(N) :- retract(fuel(_)), assertz(fuel(N)).
-pairs(G, X, Y, L) :- findall(X-Y, G, L).\n${texts.join('\n')}\n`, engine = pick(engines), compile = pick(options);
+pairs(G, X, Y, L) :- findall(X-Y, G, L).\n${texts.join('\n')}\n`, engine = pick(engines), option = pick(options), compile = waits && engine === 'mid' && option.collect ? {} : option;       // too slow together
   const shown = `${engine} ${JSON.stringify(compile)}\n${text}?- ${questions.map(q => q[0]).join(', ')}.`;
   let answer;
   try {
@@ -95,4 +118,4 @@ pairs(G, X, Y, L) :- findall(X-Y, G, L).\n${texts.join('\n')}\n`, engine = pick(
   });
   made.programs++;
 }
-console.log(`seed ${seed}: no difference`, JSON.stringify(made));
+console.log(`seed ${seed}: no difference`, JSON.stringify(made), waits ? `waiting: ${JSON.stringify(count)}` : '');

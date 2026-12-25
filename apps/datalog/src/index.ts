@@ -7,12 +7,12 @@ import type { Candidate, Program } from './plan.ts';
 import { Database } from './incremental.ts';
 import type { Options } from './incremental.ts';
 
-export type { Best, Quoted, Row, Value } from './parser.ts';
+export type { Aggregate, Quoted, Row, Value } from './parser.ts';
 export type { Bound, BoundAtom, Declaration, Operand, Predicate, Rule, Schema } from './resolve.ts';
 export type { Component } from './components.ts';
 export type { Candidate, JoinStep, Plan, Program, Schedule, Strategy, View } from './plan.ts';
 export type { ComponentWork, Repair, Work } from './execute.ts';
-export type { Batch, Insertions } from './batch.ts';
+export type { Batch } from './batch.ts';
 export type { Changes, Database, Options, Report, Snapshot } from './incremental.ts';
 
 function compiler(source: string, inputs?: (schema: Schema) => void) {
@@ -20,7 +20,7 @@ function compiler(source: string, inputs?: (schema: Schema) => void) {
   inputs?.(schema);
   const declarations = schema.describe();
   const graph = tk.graph('Datalog')
-    .doc({ summary: 'Compile Datalog with negation and best values into indexed, incremental fixed-point plans.' })
+    .doc({ summary: 'Compile Datalog with negation, best values and sums into indexed, incremental fixed-point plans.' })
     .node('source', () => source)
     .node('inputs', () => declarations)
     .node('strategy', (): Strategy => strategies.delta)
@@ -31,7 +31,7 @@ function compiler(source: string, inputs?: (schema: Schema) => void) {
     .node('program', ['bound', 'plans'], assemble);
 
   const stages = graph.stages();
-  stages.get('source').doc({ summary: 'Input facts and rules. A goal can be negated, and the last column of a head can be min(…) or max(…).' });
+  stages.get('source').doc({ summary: 'Input facts and rules. A goal can be negated, and the last column of a head can be min(…), max(…), sum(…) or count(…).' });
   stages.get('inputs').doc({ summary: 'Optional declarations for empty input relations.' });
   stages.get('strategy').doc({ summary: 'Score indexed joins at planning time. Higher scores run first.' });
   stages.get('syntax').output('Syntax').doc({ summary: 'Clauses with source offsets and typed constants.' });

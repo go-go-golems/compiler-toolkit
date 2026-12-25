@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { MidPlan } from '@go-go-golems/ctk-mid';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Batch, Insertions, Row } from '../src/index.ts';
+import type { Batch, Row } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, LowerOptions } from '../src/mid.ts';
 import { compare, sorted } from './updates.ts';
@@ -26,6 +26,11 @@ test('random batches with negated goals: removed rows, too, and old snapshots', 
 test('random batches with best values: also those that fail, and sums that are too large', () => {
   const { batches, removed, matches, failed, 'too large': large } = compare(9, 50, { not: true, best: true });
   assert.ok(batches > 150 && removed > 40 && matches > 4000 && failed > 10 && large > 0);
+});
+
+test('random batches with count and sum, also over relations that start again', () => {
+  const { batches, removed, 'sums again': again, restarts } = compare(10, 50, { sums: true, not: true });
+  assert.ok(batches === 200 && removed > 100 && again > 20 && restarts > 100, JSON.stringify({ batches, removed, again, restarts }));
 });
 
 test('dead rows are left behind when a relation is full, or before a batch when they are most of many rows', () => {
@@ -75,7 +80,7 @@ test('a full relation grows inside a batch, and nobody can tell', () => {
     const small = open(paths({ rows: { edge: 64, path: 1 } }), { engine }), roomy = open(paths({ rows: 256 }), { engine });
     const room = () => small.report.relations.map(r => r.room);
     assert.deepEqual([room(), small.report.restarts], [[64, 16], 4]);
-    const both = (edit: (b: Insertions) => void) => {
+    const both = (edit: (b: Batch) => void) => {
       for (const db of [small, roomy]) db.apply(edit);
       for (const name of ['edge', 'path']) {
         assert.deepEqual(small.relation(name).rows(), roomy.relation(name).rows());
@@ -129,13 +134,13 @@ test('a module is built once, and again for each growth. After a batch that fail
 
 test('a mistake in a batch changes nothing', () => {
   const db = open(paths()), { report } = db;
-  const mistakes: [(b: Insertions) => void, RegExp][] = [
+  const mistakes: [(b: Batch) => void, RegExp][] = [
     [b => b.insert('link', 'a', 'b'), /unknown predicate link/],
     [b => b.insert('edge', 'a'), /inconsistent arity for edge/],
     [b => b.insert('path', 'x', 'y'), /cannot update derived predicate path/],
     [b => b.insert('edge', 'a', 1 as any), /expected symbol, quoted string or bigint/],
     [b => b.insert('edge', 'a', 'B'), /expected symbol, quoted string or bigint/],
-    [b => (b as Batch).remove('edge', 'a', 'b'), /cannot remove from edge/],
+    [b => b.remove('path', 'a', 'b'), /cannot update derived predicate path/],
     [() => db.apply(() => {}), /nested update/],
     [() => { throw Error('not this time'); }, /not this time/],
   ];
@@ -146,27 +151,22 @@ test('a mistake in a batch changes nothing', () => {
   }
   assert.throws(() => db.relation('link'), /unknown predicate link/);
   assert.throws(() => db.changes('link'), /unknown predicate link/);
-  let escaped!: Insertions;
+  let escaped!: Batch;
   db.apply(b => { escaped = b; b.insert('edge', 'd', 'e').insert('edge', 'd', 'e').insert('edge', 'a', 'b'); assert.equal(db.relation('edge').size, 4); });
   assert.equal(text(db.changes('edge').added), 'de');
   assert.throws(() => escaped.insert('edge', 'x', 'y'), /batch already closed/);
 });
 
-test('pieces of a batch fit both databases, unless they remove', () => {
-  const road = (from: string, to: string) => (b: Insertions) => { b.insert('edge', from, to).insert('edge', to, from); };
+test('pieces of a batch fit both databases', () => {
+  const road = (from: string, to: string) => (b: Batch) => { b.insert('edge', from, to).insert('edge', to, from).remove('edge', to, to); };
   const linear = open(paths()), db = datalog.open(datalog.compiler('edge(a,b). edge(b,c). edge(c,a). edge(c,d). ' + rules).get('program'));
-  linear.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f'));
-  db.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f').remove('edge', 'x', 'y'));
-  linear.apply(road('f', 'g'));
-  db.apply(road('f', 'g'));
+  for (const d of [linear, db]) {
+    d.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f').remove('edge', 'x', 'y'));
+    d.apply(road('f', 'g'));
+    d.apply(b => b.remove('edge', 'c', 'd'));
+  }
   assert.deepEqual(sorted(linear.relation('path').rows()), sorted(db.relation('path').rows()));
-  const types = (linear: LinearDatabase) => {
-    // @ts-expect-error a batch for linear memory does not remove
-    linear.apply(b => b.remove('edge', 'a', 'b'));
-    // @ts-expect-error neither does a piece that is written for the other database
-    linear.apply((b: Batch) => { b.remove('edge', 'a', 'b'); });
-  };
-  assert.equal(typeof types, 'function');
+  assert.equal(linear.relation('path').size, 21);
 });
 
 test('another question is an update', () => {

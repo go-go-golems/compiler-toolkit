@@ -8,7 +8,8 @@ import { ask, check, CHECKS, how, questions, small, wanted } from './conform.ts'
 
 const KB = 1024, MB = 1 << 20;
 /** the program for most of the questions */
-const FACTS = `word(tea, 1). word(bob, 2).  plus(X, Y, Z) :- Z is X + Y.  four(X, Y, f(X), Y).
+const FACTS = `key(1, f(_, '$v'(0))). key(2, f('$v'(0), _)). key(3, f(_, '$v'(0))). key(4, f(A, A)). key(5, f(_, _)).
+  word(tea, 1). word(bob, 2).  plus(X, Y, Z) :- Z is X + Y.  four(X, Y, f(X), Y).
   a(1, f(_)). a(2, f(_)).  b(1, 1). b(1, 1). b(1, 2). b(2, 1). b(2, 2). b(2, 2).  c(1, f(_), 1). c(2, f(_), 2). c(3, f(_), 1).`;
 const facts = questions(FACTS, how('argument'));
 
@@ -77,6 +78,8 @@ test('bagof/3 and setof/3', facts.check([
   ['bagof(X, Y^((X=1;Y=1);(X=2,Y=2)), S)', 'S = [1,_A,2]'],
   ['bagof(X, (Y^(X=1;Y=1);X=3), S)', 'error existence_error(procedure,(^)/2)'],
   ['bagof(X, (X=Y;X=Z;Y=1), S)', 'S = [Y,Z] ; Y = 1, S = [_A]'],
+  // two groups are one if their keys differ only in the names of their variables, whatever else is in the keys
+  ["bagof(X, key(X, Y), L)", "Y = f(_A,'$v'(0)), L = [1,3] ; Y = f(_A,_A), L = [4] ; Y = f(_A,_B), L = [5] ; Y = f('$v'(0),_A), L = [2]"],
   ['bagof(X, member(X-Y, [1-f(_), 2-f(_)]), L)', 'Y = f(_A), L = [1] ; Y = f(_A), L = [2]'],
   ['bagof(X, member(X-Y, [1-1, 1-1, 1-2, 2-1, 2-2, 2-2]), L)', 'Y = 1, L = [1,1,2] ; Y = 2, L = [1,2,2]'],
   ['bagof(X, Y^Z, L)', 'error instantiation_error'],

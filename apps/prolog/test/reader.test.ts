@@ -111,7 +111,7 @@ test('every error has a place and says what is wrong', () => {
     ['p.\n12 :- p.', 'line 2, column 1: the head of a clause is a number'],
     ['p --> q.', 'line 1, column 1: grammar rules (-->) are not supported'],
     ['?- p.', 'line 1, column 1: a program has no queries'],
-    ['p.\n:- initialization(main).', 'line 2, column 1: initialization/1 is not a directive of this system: only op/3, dynamic/1 and set_prolog_flag/2 are'],
+    ['p.\n:- initialization(main).', 'line 2, column 1: initialization/1 is not a directive of this system: only op/3, dynamic/1, table/1 and set_prolog_flag/2 are'],
     [':- X.', 'line 1, column 1: a directive is a variable'],
     [':- 1.', 'line 1, column 1: a directive is a number'],
     [':- set_prolog_flag(double_quotes, string).', 'line 1, column 1: set_prolog_flag/2: only double_quotes can be set, to chars, codes or atom'],

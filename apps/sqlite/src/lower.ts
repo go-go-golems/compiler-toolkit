@@ -70,8 +70,8 @@ export function notPositive({ bound }: Rules): string | undefined {
   for (const { head, body } of bound.rules) {
     const absent = body.find(a => a.negated);
     if (absent) return only + `a rule for ${head.predicate.name} negates ${absent.predicate.name}`;
-    const { name, best } = head.predicate;
-    if (best) return only + `${name} keeps the ${best} of its last column`;
+    const { name, aggregate } = head.predicate;
+    if (aggregate) return only + `${name} has the ${aggregate} of its last column`;
   }
 }
 

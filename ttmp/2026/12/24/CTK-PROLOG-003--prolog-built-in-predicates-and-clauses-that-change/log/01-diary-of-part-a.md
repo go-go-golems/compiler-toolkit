@@ -312,3 +312,24 @@ The questions that are written down are all still asked; I compared the texts in
 
 ### Code review instructions
 - `test/together.ts` first, then `ask` and `questions` in `test/conform.ts`. The changes in the other test files follow from these.
+
+## Step 9: A term of the program looks like a mark of the library
+
+The coordinator wrote this step. The review of [#144](https://github.com/go-go-golems/compiler-toolkit/pull/144) by Codex has one finding, and it is right: `bagof/3` puts answers into one group that belong into two.
+
+### What I did
+
+- `bagof/3` collects the answers whose free variables have the same values, up to the names of variables. To compare two such keys, `'$renamed'/2` gave the variables of both the values `'$v'(0)`, `'$v'(1)` and so on. A program can contain the term `'$v'(0)` itself. With the keys `f(_, '$v'(0))`, `f('$v'(0), _)` and `f(A, A)`, the old code made one group of the first and the third.
+- The variables of both keys are bound to each other now, in pairs: `term_variables(U, X), term_variables(V, Y), X = Y, U == V`. `findall/3` copies each answer by itself, so two keys never share a variable. Then `X = Y` renames, and the keys are the same if and only if they differ only in names. No term of the library is involved.
+- A question with five such keys in `test/builtins.test.ts`. It fails on the old code.
+- Keys whose variables have waiting goals give the same answers as before.
+
+### What was not done
+
+- The correction is on `ctk/logic-phase-4` (#146) and not in #144, whose checks are finished. Until #146 is merged, `bagof/3` has this mistake for programs that use `'$v'/1`.
+- Whole suites were not run. The test `bagof/3 and setof/3` and the type check pass.
+
+### The two open findings on #141
+
+- Doubled quotes of the other kind (`'a""b'`) were corrected in this ticket already.
+- `p./*comment*/ q.` stays an error, `expected a full stop but found ./*`. As I read the standard (6.4.8), a full stop has to be followed by a layout character or `%`, so `./*` is one symbol atom. I did not try other systems.

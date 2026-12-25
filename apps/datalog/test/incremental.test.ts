@@ -173,3 +173,8 @@ test('the same with best values, too: some programs never end, and some batches 
   assert.ok(repaired > 1500 && gave > 800 && again > 50);
   assert.ok(batches > 500 && added > 1500 && removed > 700 && improved > 100 && refused > 0 && endless > 0 && failed > 10);
 });
+
+test('the same with count and sum: every sum is the one of a loop over all matches', () => {
+  const { batches, added, removed, repaired, 'gave up': gave, memory, 'memory repaired': inMemory } = maintain(41, 100, { sums: true, not: true, best: true });
+  assert.ok(batches > 300 && added > 1200 && removed > 500 && repaired > 1000 && gave > 500 && memory > 100 && inMemory > 100, JSON.stringify({ batches, added, removed, repaired, gave, memory, inMemory }));
+});

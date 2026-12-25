@@ -1,0 +1,11 @@
+| Program | bytes at 1267400 | now | the functions |
+|---|---:|---:|---|
+| nrev | 7247 | 7252 | the same bytes |
+| tak | 7911 | 7916 | the same bytes |
+| qsort | 11047 | 11052 | the same bytes |
+| queens | 11998 | 12003 | the same bytes |
+| deriv | 26516 | 26521 | the same bytes |
+| zebra | 10026 | 10031 | the same bytes |
+| primes | 10884 | 10889 | the same bytes |
+| terms | 15270 | 15275 | the same bytes |
+| changes | 36985 | 37269 | different |

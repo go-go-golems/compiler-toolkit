@@ -615,4 +615,59 @@ The author of the phase 3 report found these: step 22 said 1,020 questions, and 
 ### What didn't work
 
 - `sed 's/\bWAIT\b/BAR/g'` over all sources, to give the kind of cell one name in both halves, also renamed the layout `WAIT` of a waiting goal in `tables.ts`. The type check found it.
-- The merge of the two halves passes the type check, and 14 of my 14 small programs with both features were wrong or crashed. Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.
+- The merge of the two halves passes the type check, and my script called 14 of 14 small programs with both features wrong. (Corrected in step 29: 12 of 15.) Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.
+
+## Step 29: Tables and goals that wait in one program, and the check of phase 4
+
+The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work has a guide, a diary and tests of its own; this step has what concerns the whole roadmap. From here on this diary goes on in `ctk/logic-phase-4`, because a push to `ctk/logic-phase-2` begins GitHub's test job again, which takes about two hours.
+
+### What I did
+
+- Opened [#144](https://github.com/go-go-golems/compiler-toolkit/pull/144) for phases 2 and 3 as a draft. Its narrowed checkpoint is `r12500`: PASS, 153 items on both machines.
+- Wrote the guide of CTK-PROLOG-006, then the code. `scripts/17-tables-beside-a-fixpoint.mjs` has a new mode, `WAITS=1`, in which tests and goals of the same random rules wait. Four seeds, 1,050 questions, no difference after the correction that it led to.
+- Extended `scripts/16-long-random.ts` by what phase 4 brought: sums and counts, tables, goals that wait. `list phase4` has these in full and two items of each older comparison (`long/logic-4`, 168 items, and `long/logic-4-arm64`, 40).
+- Added a test with tables and goals that wait to the RV32 tests.
+
+### What didn't work
+
+- `r12487`, the first checkpoint of phases 2 and 3, failed in `test/tools/gate`: `the plans differ from fixtures/plans.json in 1 places: family test/apps/prolog minutes: - 3`. I had raised the time of the suite and not updated the recorded plans (`npm run -w tools/gate plans:update`).
+- `r12503`, the first checkpoint of phase 4, failed in apps/sqlite: `src/lower.ts(73,19): error TS2339: Property 'best' does not exist on type 'Predicate'`. CTK-DATALOG-005 had renamed the property to `aggregate`. This was more than a type error: `notPositive` accepted `min`, `max`, `sum` and `count`. The rules then failed later, in lowering, with a message that helps nobody: `has takes * args and the attrs {on}; got undefined after the args`. Neither branch had run the type check of apps/sqlite. (Its test of the refusal would have failed, too.)
+- A program with a table and `atom_codes/2` did not compile since CTK-PROLOG-004. Details are in the diary of CTK-PROLOG-006, step 3.
+
+### What I learned
+
+- Each of these three was a mistake between two parts that were both tested. What found them: a type check of a third app, random programs with both features, and one program that uses nearly every predicate.
+- The number of failing programs in step 28 was wrong, because I had not run the corrected script on the merge. Now I have: 12 of 15 questions fail, and three were right from the beginning.
+- A renamed property is dangerous where a reader asks whether it is there. `if (best)` is false for ever, and without types nobody would have noticed.
+
+## Step 30: The long random round of phase 4 fails, and is right to
+
+`r12521`, the narrowed checkpoint of phase 4, passed with 177 items. `r12524`, the long random runs, did not: 11 of 168 items on x86-64 failed, and 40 of 40 passed on AArch64. There were two mistakes in the engines and two in the tests. The details are in the diaries of CTK-DATALOG-005 (step 7) and CTK-PROLOG-004 (step 9).
+
+| Items | Cause | Where |
+|---|---|---|
+| `datalog/updated/best/1`, `/2` | a repair subtracts a lost match twice if two relations of a group have rows with the same number. No wrong row; the limit of a repair becomes too low | engine |
+| `prolog/goals/wasm-normal/1`, `wasm-few/1`, `/2` | `shift/1` does not compile with `collect: false` | engine |
+| `datalog/linear/sums/4`, `/6`, `/7`, `all/2`, `/10` | a sum with a new match and the same value is read again. The comparison did not allow for it | test |
+| `prolog/tables/wasm-normal/2` | a random program catches `incomplete_table`, so its answers depend on the order | test |
+
+### What I did
+
+- Two scripts that make a failing Datalog program small. They stay in my scratch folder: `test/heights.ts` and `test/updates.ts` do the comparison, and the rest is a loop that leaves out rules and facts as long as the difference stays.
+- Corrected all four in `9c4372f`, with fixed tests for the two mistakes in the engines. Then ran the eleven items again with their seeds: all pass.
+- Phases 2 and 3 are not affected. Neither of the two passages exists on `ctk/logic-phase-2`.
+
+### What I learned
+
+- Two mistakes in 208 items, and none in the 177 items of the checkpoint. The first one needed 394 and 842 random programs with the seeds that found it.
+- The round had to end before I could say that phase 4 is finished. The draft of the report already said it.
+
+### What was not run again
+
+I submitted the whole round a second time (`r12529`) and cancelled it after 40 of 208 items. The user: "only run the whole suite when necessary really." It was not necessary: the eleven items that failed pass with their seeds, and the other 197 had passed. The corrections change one condition in `follow` and one label in `shift/1`. So no long round has run on `9c4372f` as a whole.
+
+### How phase 4 ends
+
+- `r12532`, the narrowed checkpoint on `9c4372f`: PASS, 177 items on both machines. Only documents changed after it.
+- [#146](https://github.com/go-go-golems/compiler-toolkit/pull/146) is a draft on top of #144. Its last commits have `[skip ci]`: GitHub's test job takes about two hours, and has to run after `main` is merged into the branch, which is after #144.
+- The report "What a finished part takes for granted about the others" is in the vault, with a section on the long random round.

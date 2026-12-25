@@ -14,8 +14,8 @@ export interface Contents {
   /** bytes of all used blocks */
   used: number;
 }
-/** Read the store, and throw if something in it is wrong. */
-export function contents({ at, symbols }: Compiled, engine: Engine): Contents {
+/** Read the store, and throw if something in it is wrong. `others`: the used blocks that are no clauses. */
+export function contents({ at, symbols }: Compiled, engine: Engine, others: ReadonlySet<number> = new Set()): Contents {
   assert(at.readers > at.store, 'the program has no store');
   const dv = engine.memory(), word = (a: number) => dv.getInt32(a, true), long = (a: number) => dv.getBigUint64(a, true), NEVER = 2n ** 64n - 1n;
   const now = long(at.store + STORE.now), out: Contents = { clauses: 0, waiting: 0, readers: 0, used: 0 };
@@ -60,9 +60,9 @@ export function contents({ at, symbols }: Compiled, engine: Engine): Contents {
       assert(!before || long(before) < long(x + REC.born), 'and no older one can');
     }
   }
-  // The clauses of each predicate, and that each leads to nothing outside of itself.
-  const found = new Set<number>();
-  for (let n = 0; n < symbols.names.length; n++) {
+  // The clauses of each predicate, and that each leads to nothing outside of itself. A program that has only tables may know no names.
+  const found = new Set<number>(), names = at.store > at.procs ? symbols.names.length : 0;
+  for (let n = 0; n < names; n++) {
     const proc = at.procs + PROC.size * n, name = `${symbols.names[n].name}/${symbols.names[n].arity}`;
     assert.equal(word(proc + PROC.reader), newest.get(proc) ?? 0, `the newest reader of ${name}`);
     let x = word(proc + PROC.last), first = 0;
@@ -79,6 +79,7 @@ export function contents({ at, symbols }: Compiled, engine: Engine): Contents {
     assert.equal(word(proc + PROC.first), first, `the first clause of ${name}`);
     if (first) assert.equal(word(proc + PROC.kind), 1);
   }
-  assert.equal(found.size, records.size, 'every used block is a clause of a predicate');
+  for (const x of others) assert(records.has(x) && !found.has(x), 'a used block that is no clause');
+  assert.equal(found.size + others.size, records.size, 'every used block is a clause of a predicate, or belongs to a table');
   return out;
 }

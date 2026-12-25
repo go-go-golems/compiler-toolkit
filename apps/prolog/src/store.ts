@@ -1,6 +1,6 @@
 // Clauses that a program can change. They are terms in an area of their own, the store: copies that lead to nothing outside of
 // themselves, so the collector does not look at them. A call sees the clauses that were there when it began. A clause that is
-// removed is given back as soon as no call can read it any more. Which calls still read is known from a stack of readers
+// removed is given back when no call can read it any more, by the next call or removal. Which calls still read is known from a stack of readers
 // (Section 6 of the guide in CTK-PROLOG-003).
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
@@ -9,10 +9,21 @@ import type { Clause, Symbols, Term, Var } from './cells.ts';
 import { args, asBody, isList } from './clauses.ts';
 import { SourceError } from './errors.ts';
 import { split } from './link.ts';
-import { G, library } from './machine.ts';
+import { boxed, G, library, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
 type Areas = ReturnType<typeof areas>;
+/** the lower 56 bits of a number of changes, as two integers of the program */
+const time = (c: Emit, p: V): V[] => {
+  const { b } = c, low = c.load(p), high = c.load(p, 4);
+  return [low, b['i32.or'](b['i32.shl'](high, c.i(4)), b['i32.shr_u'](low, c.i(28)))].map(x => b['i32.or'](b['i32.shl'](x, c.i(4)), c.i(INT)));
+};
+/** [L, H|P] at h: the number of changes so far, and the address of a PROC */
+export function moment(c: Emit, at: Areas, h: V, proc: V): V {
+  const [low, high] = time(c, c.i(at.store + STORE.now));
+  for (const [i, x] of [low, c.add(h, 8 + LIS), high, boxed(c, proc)].entries()) c.store(h, x, 4 * i);
+  return c.add(h, LIS);
+}
 /**
  * What the store knows about a predicate: 0 if it does not exist, 1 if it can change, 2 if it cannot; its first clause that is
  * not removed; its last record; and the newest call that can come back for more clauses. There is one for each row of the
@@ -50,6 +61,8 @@ export interface Store {
   insert: number;
   /** (clause) -> 0: it is removed, if no other goal was faster */
   erase: number;
+  /** (address, [L, H|P] of `moment`) -> 1 if the clause that was at this address at that moment has not been given back; or 0. Only if goals can wait */
+  still: number;
   /** (goal) -> the address of its PROC */
   proc: number;
 
@@ -62,7 +75,7 @@ export interface Store {
  */
 export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readonly row: number }, side: { readonly copy: number; readonly full: number }, { index, stress }: { index: boolean; stress: boolean }): Store {
   const { f, define } = library<Store>(p, rt, {
-    first: ['$first_clause', 1], next: ['$next_clause', 3], open: ['$open', 1], bring: ['$bring', 1], insert: ['$insert', 3], erase: ['$erase', 1], proc: ['$proc', 1],
+    first: ['$first_clause', 1], next: ['$next_clause', 3], open: ['$open', 1], bring: ['$bring', 1], insert: ['$insert', 3], erase: ['$erase', 1], still: ['$still', 2], proc: ['$proc', 1],
     settle: ['$settle', 0], pop: ['$pop', 1], drop: ['$drop', 1], visible: ['$visible', 3], key: ['$key', 1], allocate: ['$allocate', 1], release: ['$release', 1], link: ['$link', 2], unlink: ['$unlink', 1],
   });
   const NOW = at.store + STORE.now, READERS = at.store + STORE.readers, CLASSES = at.store + STORE.classes;
@@ -262,6 +275,19 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
     c.goto(done);
     c.bind(now); c.call(f.drop, r); c.goto(done);
     c.bind(done); c.ret(c.i(0));
+  });
+  // The number of changes is unique. So nothing has happened if it is the same, and otherwise the clause is in the list of its
+  // predicate, at this address and older than that moment. A block that was used again has a younger one.
+  define('still', (c, r, moment) => {
+    const { b } = c, rest = b['i32.sub'](c.load(moment, 4 - LIS), c.i(LIS)), then = [c.load(moment, -LIS), c.load(rest)], same = c.label('same'), gone = c.label('gone');
+    const [low, high] = time(c, c.i(NOW));
+    c.branchOut(b['i32.and'](c.eq(low, then[0]), c.eq(high, then[1])), same);
+    const [x] = c.loop('clause', [c.load(unboxed(c, c.load(rest, 4)), PROC.first)], ([x], out) => { c.need(x, out); c.branchOut(c.eq(x, r), out); return [c.load(x, REC.next)]; });
+    c.need(x, gone);
+    const born = time(c, c.add(x, REC.born));
+    c.branch(b['i32.or'](b['i32.lt_u'](born[1], then[1]), b['i32.and'](c.eq(born[1], then[1]), b['i32.le_u'](born[0], then[0]))), same, gone);
+    c.bind(same); c.ret(c.i(1));
+    c.bind(gone); c.ret(c.i(0));
   });
   define('drop', (c, r) => {
     const next = c.load(r, REC.next), prev = c.load(r, REC.prev);

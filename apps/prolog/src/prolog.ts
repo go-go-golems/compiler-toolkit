@@ -14,6 +14,7 @@ import { conjuncts, readGoal, readProgram } from './reader.ts';
 import type { Operator, Operators } from './reader.ts';
 import { solutions } from './run.ts';
 import type { Tell } from './run.ts';
+import { waiting } from './wait.ts';
 import { naming, write, writeBinding, writeCanonical, writeq } from './writer.ts';
 
 export interface OpenOptions {
@@ -22,7 +23,7 @@ export interface OpenOptions {
   /** the plan that optimizes the program, or false for none. Default: mid.standard */
   plan?: MidPlan | false;
   /** sizes of the areas and switches of the compiler */
-  compile?: Omit<Options, 'dynamic' | 'library'>;
+  compile?: Omit<Options, 'dynamic' | 'tabled' | 'library'>;
   /** Gets what a program writes, one text for each goal that writes, before the next goal runs. Default: the standard output of the process */
   write?: (text: string) => void;
 }
@@ -30,7 +31,9 @@ export interface PredicateInfo {
   readonly key: string;
   readonly clauses: number;
   readonly dynamic: boolean;
-  /** the first clause, or the dynamic directive */
+  /** it keeps its answers in tables */
+  readonly tabled: boolean;
+  /** the first clause, or the directive in front of it */
   readonly at: Position;
 }
 export interface Program {
@@ -46,7 +49,9 @@ export interface Program {
 export interface Answer {
   /** the values of the goal's variables, in the order of their first occurrence. A variable without a value is one object in all of them */
   readonly bindings: ReadonlyMap<string, Term>;
-  /** `X = 1, Y = f(_A)`, which can be read as a goal, or `yes` if no variable of the goal has a value */
+  /** Goals that still wait for a value of some variable, such as `dif(X, 1)`. The answer holds for the values that make them true */
+  readonly goals: readonly Term[];
+  /** `X = 1, Y = f(_A), dif(_A, 2)`, which can be read as a goal, or `yes` if no variable of the goal has a value and no goal waits */
   toString(): string;
 }
 /** The next answer is searched when it is asked for. The end, an error, `close` and leaving a loop close the engine. */
@@ -72,14 +77,14 @@ export const prolog = {
   open(text: string, { engine = 'wasm', plan, compile: options = {}, write: put = text => { process.stdout.write(text); } }: OpenOptions = {}): Program {
     const make = typeof engine === 'string' ? engines[engine] : engine;
     if (!make) throw Error(`no engine ${engine}: ${Object.keys(engines).join(', ')}`);
-    const source = readProgram(text), { clauses, operators } = source, dynamic = [...new Set(source.dynamic.map(d => d.key))];
-    check([...source.dynamic.map(({ key, at }) => ({ head: skeleton(key), body: [], at })), ...clauses]);
+    const source = readProgram(text), { clauses, operators } = source, dynamic = [...new Set(source.dynamic.map(d => d.key))], tabled = [...new Set(source.tabled.map(d => d.key))];
+    check([...[...source.dynamic, ...source.tabled].map(({ key, at }) => ({ head: skeleton(key), body: [], at })), ...clauses]);
     const read = (goal: string): Term[] => {
       const goals = conjuncts(readGoal(goal, source));
       check([{ head: con('goal'), body: goals, at: { line: 1, column: 1 } }]);
       return goals;
     };
-    const build = (goals: Term[]) => compile(clauses, goals, { ...options, dynamic });
+    const build = (goals: Term[]) => compile(clauses, goals, { ...options, dynamic, tabled });
     return {
       clauses, operators: operators.changed(), predicates: predicates(source),
       compile: goal => build(read(goal)),
@@ -99,13 +104,14 @@ function skeleton(key: string): Term {
   const slash = key.lastIndexOf('/'), name = key.slice(0, slash), arity = Number(key.slice(slash + 1));
   return arity ? { type: 'cmp', name, args: Array.from({ length: arity }, () => variable('_')) } : con(name);
 }
-function predicates({ clauses, dynamic }: ReturnType<typeof readProgram>): Map<string, PredicateInfo> {
-  const out = new Map<string, PredicateInfo>(), add = (key: string, at: Position, n: number, declared: boolean) => {
+function predicates({ clauses, dynamic, tabled }: ReturnType<typeof readProgram>): Map<string, PredicateInfo> {
+  const out = new Map<string, PredicateInfo>(), add = (key: string, at: Position, n: number, declared?: 'dynamic' | 'tabled') => {
     const old = out.get(key);
-    out.set(key, { key, clauses: (old?.clauses ?? 0) + n, dynamic: declared || (old?.dynamic ?? false), at: old?.at ?? at });
+    out.set(key, { key, clauses: (old?.clauses ?? 0) + n, dynamic: declared === 'dynamic' || (old?.dynamic ?? false), tabled: declared === 'tabled' || (old?.tabled ?? false), at: old?.at ?? at });
   };
-  for (const { head, at } of clauses) add(keyOf(head), at!, 1, false);
-  for (const { key, at } of dynamic) add(key, at, 0, true);
+  for (const { head, at } of clauses) add(keyOf(head), at!, 1);
+  for (const { key, at } of dynamic) add(key, at, 0, 'dynamic');
+  for (const { key, at } of tabled) add(key, at, 0, 'tabled');
   return out;
 }
 
@@ -131,8 +137,8 @@ class Run implements Answers {
       throw e;
     }
     if (!found) { this.close(); return undefined; }
-    const { query } = this.#run.compiled, terms = named(query, found);
-    return { answer: answer(query, terms, this.#operators), terms };
+    const { compiled, engine } = this.#run, { query } = compiled, all = named(query, [...found, ...waiting(compiled, engine)]), terms = all.slice(0, query.length);
+    return { answer: answer(query, terms, this.#operators, all.slice(query.length)), terms };
   }
   first(): Answer | undefined { try { return this.#next()?.answer; } finally { this.close(); } }
   all(limit = 1000): Answer[] {
@@ -159,7 +165,7 @@ export const told = (how: string, t: Term, operators: Operators): string => how 
  */
 export function named(query: readonly Var[], values: readonly Term[]): Term[] {
   const vars = new Map<string, Var>(), other = naming(), out = [...values];
-  values.forEach((v, i) => { if (v.type === 'var' && !vars.has(v.name)) vars.set(v.name, variable(query[i].name)); });
+  values.slice(0, query.length).forEach((v, i) => { if (v.type === 'var' && !vars.has(v.name)) vars.set(v.name, variable(query[i].name)); });
   // The terms were read from memory for this answer, so they can be changed. A list may be longer than the host's stack is deep.
   for (const work = [{ terms: out, i: 0 }]; work.length;) {
     const top = work.at(-1)!, t = top.terms[top.i];
@@ -173,9 +179,10 @@ export function named(query: readonly Var[], values: readonly Term[]): Term[] {
   }
   return out;
 }
-export function answer(query: readonly Var[], terms: readonly Term[], operators: Operators): Answer {
+/** `goals`: those that still wait (wait.ts) */
+export function answer(query: readonly Var[], terms: readonly Term[], operators: Operators, goals: readonly Term[] = []): Answer {
   return {
-    bindings: new Map(query.map((v, i) => [v.name, terms[i]])),
-    toString: () => query.flatMap((v, i) => { const t = terms[i]; return t.type === 'var' && t.name === v.name ? [] : [writeBinding(v.name, t, { operators })]; }).join(', ') || 'yes',
+    bindings: new Map(query.map((v, i) => [v.name, terms[i]])), goals,
+    toString: () => [...query.flatMap((v, i) => { const t = terms[i]; return t.type === 'var' && t.name === v.name ? [] : [writeBinding(v.name, t, { operators })]; }), ...goals.map(g => writeq(g, { operators }))].join(', ') || 'yes',
   };
 }

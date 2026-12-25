@@ -21,14 +21,17 @@ export function copyValue(value: Value): Value {
   throw Error('expected symbol, quoted string or bigint');
 }
 
-/** `min(C + W)` or `max(…)`: the last column of a head keeps one value for each combination of the others. */
-export type Best = 'min' | 'max';
+/**
+ * What the last column of a relation holds for each combination of the others: the best value that a match gives, or the
+ * sum over all matches. `count(Y)` adds 1 for each match.
+ */
+export type Aggregate = 'min' | 'max' | 'sum';
 type Term = Value | { variable: string };
 interface Atom {
   name: string;
   terms: Term[];
-  /** what the last column of a head adds up; `terms` has the other columns */
-  best?: { kind: Best; sum: Term[] };
+  /** the last column of a head, and what each match gives for it: these, added up. `terms` has the other columns. */
+  last?: { kind: Aggregate | 'count'; sum: Term[] };
   negated: boolean;
   start: number;
   end: number;
@@ -76,7 +79,7 @@ export function parse(source: string): Clause[] {
   }
   function atom(head = false): Atom {
     const at = start, terms: Term[] = [];
-    let name = token, negated = false, best: Atom['best'];
+    let name = token, negated = false, last: Atom['last'];
     if (!/^[a-z]/.test(name)) problem('expected predicate');
     read();
     if (name === 'not' && /^[a-z]/.test(token)) {                    // `not(X)` is an ordinary relation
@@ -86,26 +89,27 @@ export function parse(source: string): Clause[] {
     }
     expect('(');
     do {
-      if (best) problem(`${best.kind}(…) must be the last column`);
+      if (last) problem(`${last.kind}(…) must be the last column`);
       const kind = token, first = term();
-      if (!/^(min|max)$/.test(kind) || token !== '(') { terms.push(first); continue; }
+      if (!/^(min|max|sum|count)$/.test(kind) || token !== '(') { terms.push(first); continue; }
       if (!head) problem(`${kind}(…) belongs in the head of a rule`);
       read();
       const sum = [term()];
       while (take('+') || /^[+-]\d/.test(token)) sum.push(term());   // `C+1` is read as C and +1
+      if (kind === 'count' && sum.length > 1) problem('count(…) takes one term');
       expect(')');
-      best = { kind: kind as Best, sum };
+      last = { kind: kind as Aggregate, sum };
     } while (take(','));
     const end = offset;
     expect(')');
-    return { name, terms, best, negated, start: at, end };
+    return { name, terms, last, negated, start: at, end };
   }
   const clauses: Clause[] = [];
   read();
   while (token) {
     const head = atom(true), body: Atom[] = [];
     if (take(':-')) do body.push(atom()); while (take(','));
-    else if (head.best) problem(`a fact has no ${head.best.kind}(…)`);
+    else if (head.last) problem(`a fact has no ${head.last.kind}(…)`);
     expect('.');
     clauses.push({ head, body });
   }

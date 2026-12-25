@@ -21,13 +21,13 @@ export interface Component {
 }
 
 /** The last column of `goal` can still improve while `rule` reads it. The rule may only pass it on into the same kind of best value. */
-function steady({ head, body, sum }: Rule, { predicate: { name, best }, args }: BoundAtom) {
-  const refuse = (why: string): never => { throw Error(`a rule of ${head.predicate.name} ${why}, while the ${best} of ${name} can still change`); };
+function steady({ head, body, sum }: Rule, { predicate: { name, aggregate }, args }: BoundAtom) {
+  const refuse = (why: string): never => { throw Error(`a rule of ${head.predicate.name} ${why}, while the ${aggregate} of ${name} can still change`); };
   const value = args.at(-1)!;
   if (typeof value !== 'number') return refuse('asks for one exact value');
   if (body.flatMap(a => a.args).filter(x => x === value).length > 1) refuse('uses the value to find other rows');
   if (head.args.includes(value)) refuse('keeps the value');
-  if (sum?.of.includes(value) && head.predicate.best !== best) refuse(`takes the ${head.predicate.best} of the value`);
+  if (sum?.of.includes(value) && head.predicate.aggregate !== aggregate) refuse(`takes the ${head.predicate.aggregate} of the value`);
 }
 
 export function components(bound: Bound): readonly Component[] {
@@ -47,8 +47,10 @@ export function components(bound: Bound): readonly Component[] {
       if (atom.negated) negated.add(atom.predicate);
       if (!members.has(atom.predicate)) { external.add(atom.predicate); if (!atom.negated) read.add(atom.predicate); continue; }
       if (atom.negated) throw Error(`${rule.head.predicate.name} depends on its own negation, through not ${atom.predicate.name}`);
+      // One more match makes a sum another one, and not a better one. So all that it adds up has to be finished.
+      if (rule.head.predicate.aggregate === 'sum') throw Error(`${rule.head.predicate.name} depends on its own sum, through ${atom.predicate.name}`);
       recursive = true;
-      if (!atom.predicate.best) continue;
+      if (!atom.predicate.aggregate) continue;
       steady(rule, atom);
       if (!rule.sum?.of.includes(atom.args.at(-1)!)) repairable = false;
       if (rule.sum && rule.sum.of.length > 1 && rule.sum.of.includes(atom.args.at(-1)!)) improves = true;

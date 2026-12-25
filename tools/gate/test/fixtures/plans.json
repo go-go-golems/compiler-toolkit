@@ -13569,6 +13569,7 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "apps/datalog",
      "apps/prolog",
      "logic/textbook",
      "packages/backend",
@@ -13583,6 +13584,11 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "apps/datalog/**",
+     "!apps/datalog/test/**",
+     "!apps/datalog/tests/**",
+     "!apps/datalog/docs/**",
+     "!apps/datalog/**/*.md",
      "logic/textbook/**",
      "!logic/textbook/test/**",
      "!logic/textbook/tests/**",
@@ -16864,6 +16870,7 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "apps/datalog",
      "apps/prolog",
      "logic/textbook",
      "packages/backend",
@@ -16878,6 +16885,11 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "apps/datalog/**",
+     "!apps/datalog/test/**",
+     "!apps/datalog/tests/**",
+     "!apps/datalog/docs/**",
+     "!apps/datalog/**/*.md",
      "logic/textbook/**",
      "!logic/textbook/test/**",
      "!logic/textbook/tests/**",

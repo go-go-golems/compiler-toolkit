@@ -138,7 +138,10 @@ test('a black box needs a case; a case written by hand goes first; every value k
   const p = mid.program({ mems: [{ limits: { min: 1, max: 1 } }] }), sent: number[] = [];
   const send = p.importFunction('env', 'send', ['i32'], []);
   const lowering = tk.lower(Dsp, Mid, 'samples')
-    .op('sample', (v, b, [i]) => b['i32.load16_s'](b['i32.shl'](i, b['i32.const'](1)), { offset: 0, align: 1 }))
+    .op('sample', (v, b, [i], _blocks, inner) => {
+      assert.equal(inner.get(v.arg(0)), i);
+      return b['i32.load16_s'](b['i32.shl'](i, b['i32.const'](1)), { offset: 0, align: 1 });
+    })
     .op('send', (v, b, [x]) => void b.call(x, { func: send, ty: '' }))
     .op('mul', (v, b, [x, y]) => (v.arg(1).is('const', { value: 2 }) ? b['i32.shl'](x, b['i32.const'](1)) : b['i32.mul'](x, y)));
   const { ir } = toMid(mod, { lowering, into: p }), fn = ir.fn('f');

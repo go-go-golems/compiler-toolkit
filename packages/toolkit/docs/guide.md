@@ -1,7 +1,7 @@
 # The toolkit guide
 
 This is the toolkit's manual. It is organised by task: each section explains one part of the
-toolkit and shows it in examples that run against the current code, and the last section lists every public function
+toolkit and shows it in examples that run against the current code, and section 19 lists every public function
 and option. For a short introduction, read [the README](../README.md) first. For the reasons behind the design, read
 [the design doc](design.md).
 
@@ -28,6 +28,7 @@ For examples that combine these APIs into a compiler, see [API design](api-desig
 17. [Running under QuickJS](#17-running-under-quickjs)
 18. [TypeScript](#18-typescript)
 19. [Reference](#19-reference)
+20. [Regions, types and text](#20-regions-types-and-text)
 
 ## 1. Setting up
 
@@ -119,14 +120,18 @@ fields:
 |---|---|
 | `args` | the number of arguments, or `'*'` for any number; default 0 |
 | `attrs` | `{ name: type }`: the op's attributes and their types; a trailing `?` on the type makes one optional |
-| `eval(args, attrs, ctx, v)` | the op's meaning: its result from its arguments' values, its attributes, and a context the caller passes; `v` is the value itself |
+| `eval(args, attrs, ctx, v, bodies)` | the op's meaning: its result from its arguments' values, its attributes, and a context the caller passes; `v` is the value itself and `bodies` are its executable regions |
 | `effect` | any truthy value (`'read'`, `'write'`, `'call'`): the op has a side effect, so `dce` keeps it and `fold` leaves it |
 | `into` | the index of the argument that names the object the effect is on (a register, a local slot): `sweep` keeps the value only while something reads that object (section 11) |
+| `regions` | a function returning the parameter types of each nested body ([section 20](#20-regions-types-and-text)) |
+| `type` | the result type or a function of the fully built value |
+| `ambient` | prevent constant evaluation when the result depends on external data |
+| `speculate`, `runs` | restrict code motion or guarantee execution of the bodies |
 | `commutative` | `true`, for an op with two arguments that may be exchanged: a rule's pattern matches both orders (section 7), and `cse` takes both as equal (section 11) |
 | `terminator` | `true`: the op ends a block |
 | `control(args, targets, ctx, value)` | for a terminator: where execution goes (a block, an edge index, or `{ ret: value }`) |
 | `result` | whether a value of the op defines a result: `false`, or a function of the attributes, for one that defines none (a store); such values take no id. Default: `true`, except for terminators |
-| `constant` | `true`: this is the IR's constant op, which `fold` builds; an op named `const` with no arguments and one attribute is found without it |
+| `constant` | `true`: this is the IR's constant op, which `fold` builds; an op named `const` with no arguments and a value attribute, optionally followed by `type`, is found without it |
 | `format(value)` | the text after `%id =` when a value of a function prints |
 | `asm` | an assembly template, or an array of them, for `tk.std.asm` (section 10) |
 
@@ -1313,7 +1318,7 @@ or 0 when none matches), and `line(n)` returns that line with a `trace()` back t
 
 `tk.std.fold` evaluates, with its `eval` lambda, each pure value whose arguments are all constants, and replaces it
 with a constant. The constant op is the IR's op named `const`, or the one declared `constant: true`; it must take no
-arguments and have one attribute. A result the constant's attribute type does not accept is left alone.
+arguments and have one value attribute, optionally followed by a `type` attribute. A result the constant's attribute type does not accept is left alone.
 
 ```js
 const K = tk.ir('k')
@@ -1530,9 +1535,10 @@ the module itself can be compared against.
 A side table attaches data to values or blocks without changing the IR: `tk.attr(name)` makes one, with `set(v, x)`
 (which returns the table), `get(v)`, `has(v)` and `delete(v)`. With `{ follows: 'replace' }`, an entry follows its
 value to the value that replaces it through `replaceWith`, unless the replacement has an entry of its own. Clones copy
-every side table's entries to the copied values and blocks. A lowering (`tk.lower`, section 10) copies the entries of
-each block to the block it makes for it, and not those of values, since it makes values of another IR: mid marks
-rarely run blocks this way (`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
+every side table's entries to the copied values and blocks, those of regions included. A lowering (`tk.lower`,
+section 10) copies the entries of each block to the block it makes for it, and those of a region that `.same(…)`
+copies. It does not copy those of values, since it makes values of another IR. Mid marks rarely run blocks this way
+(`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
 
 A clone remaps side-table **keys**. The payload reference is shared, including across replay checkpoints.
 Use immutable payloads. To edit a branch, set a new payload on the cloned key. Mutating a list obtained
@@ -2177,7 +2183,7 @@ Every public function, member and option, by object. "Throws" names the errors r
 |---|---|---|
 | `tk.ir` | `(name)` | a new IR, with the built-in op `param` |
 | `tk.fragment` | `(name)` | a new fragment |
-| `tk.frag` | `{ cfg, ssa, edges, machine }` | the built-in fragments |
+| `tk.frag` | `{ cfg, ssa, edges, machine, regions }` | the built-in fragments |
 | `tk.rules` | `(name, IR)` | a new rule set over the IR's ops; throws unless the second argument is an IR |
 | `tk.pass` | `(name)` | a new pass, without a body |
 | `tk.analysis` | `(name, compute, { on: 'all' \| 'cfg' })` | an analysis; `on` defaults to `'all'`; throws unless `compute` is a function |
@@ -2186,6 +2192,7 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `tk.when` | `(fn => bool, pass)` | a pass that applies `pass` to the functions the predicate accepts |
 | `tk.ifChanged` | `(pass, then)` | a pass that applies `then` when `pass` changed the target (its body's boolean or count, else the revision; a skipped pass did not) |
 | `tk.choose` | `(alternatives, module => cost)`, `(alternatives, fn => cost, { per: 'fn' })` | a pass, for modules only, that keeps the cheapest alternative, of the module or of each function |
+| `tk.emit` | `(from, name?)` | structured text emission with `op`, `inline`, `declaring` and `run` ([section 20](#20-regions-types-and-text)) |
 | `tk.lower` | `(from, to, name, { many: false })` | a new lowering between two IRs; `name` defaults to `'<from>-><to>'`; with `many`, a source value stands for a list of target values |
 | `tk.instrument` | `(inst \| [inst, …], f)` | `f()`, with the instruments' `before(e)` and `after(e)` called around every step it runs; throws for an object that is no instrument |
 | `tk.stage` | `(name, f, target = null)` | `f()`, with `name` as the actor and as a step of kind `'stage'` |
@@ -2193,7 +2200,7 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `tk.attr` | `(name, { follows: 'replace' })` | a new side table; `follows` is `'replace'` or absent |
 | `tk.graph` | `(name)` | a new stage graph |
 | `tk.view.graph` | `({ nodes, succ, entry })` | a graph view for `tk.std`; `entry` defaults to `nodes[0]` |
-| `tk.std` | | `fold`, `dce`, `sweep`, `cse`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
+| `tk.std` | | `fold`, `dce`, `sweep`, `cse`, `hoist`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
 | `tk.lattice` | | `sets`, `constants`, `TOP` |
 | `tk.regs` | `WeakMap` | value to physical register name, read by `v.reg` and `tk.std.asm` |
 | `tk.checks` | `(on?)` | whether checks are on; with an argument, sets the mode for objects made from then on |
@@ -2352,8 +2359,8 @@ its JavaScript name and with an optional `on` property.
 
 | Member | What it does |
 |---|---|
-| `op(kind, (v, b, args, blocks) => value)` | the case for a source op (section 10); throws for an op the source IR does not have. In a lowering made with `{ many: true }`, each argument is a list, and so is the result |
-| `same(...kinds)` | ops of both IRs that carry over with their attributes; throws for an op that one of them does not have |
+| `op(kind, (v, b, args, blocks, inner) => value)` | a case for one or several source ops (section 10); throws for an op the source IR does not have. In a lowering made with `{ many: true }`, each argument is a list, and so is the result |
+| `same(...kinds)` | shared operations copied with attributes, target blocks, phi inputs and bodies; throws for an op that one of them does not have |
 | `params(p => count)` | with `{ many: true }`: how many parameters a parameter becomes (default 1) |
 | `run(module)` | a new module of the target IR; throws for a module of another IR, for a source op without a case, and for a value used before it is lowered |
 | `from`, `to`, `name`, `many`, `cases` | the IRs, its name, whether values become lists, a `Map` of its cases |
@@ -2409,7 +2416,7 @@ pass; for a lowering or stage that throws a `TkError`.
 
 | Member | Signature | Returns |
 |---|---|---|
-| `fold`, `dce`, `sweep`, `cse`, `verifySSA` | passes | section 11 |
+| `fold`, `dce`, `sweep`, `cse`, `hoist`, `verifySSA` | passes | section 11 |
 | `depthFirst` | `(view)` | `{ postorder, rpo, retreating: [{ from, to }] }` |
 | `dominators` | `(view, { root })` | `{ idom, rpo, dominates(a, b), children(n), idomOf(n) }`; `on = 'cfg'` |
 | `loops` | `(view)` | `{ all, innermostFirst(), of(block), depthOf(block) }`; each loop `{ header, latches, body, exits, preheader, depth, contains(x), values() }`; `on = 'cfg'` |
@@ -2427,3 +2434,160 @@ A view is a function or `{ nodes, succ, entry }`.
 The toolkit throws a `TypeError` when the API is used wrongly (a wrong argument count or type, an unknown name) and a
 `TkError` when a request is not possible in the IR's current state (erasing a used value, changing a snapshot, a stale
 analysis, a rule set that does not terminate). With checks on, an unknown member of a toolkit object is a `TypeError`.
+
+## 20. Regions, types and text
+
+A **region** is a block owned by an operation. It has parameters and ends in `yield`. An operation
+can have several such blocks. For example, a conditional chooses one of two bodies. A sum runs the
+same body for every index. The body builder runs once during construction. The evaluator decides
+how many times the resulting block runs during interpretation.
+
+The examples in this section use functions with a control-flow graph, single-block bodies and
+synchronous callbacks. A region can capture values available at its owner. Jumps between regions
+are outside this representation. Use ordinary control-flow blocks for jumps.
+
+### Build one body and run it for each index
+
+Run the following JavaScript blocks in order with `node --conditions=ctk-source sums.mjs`
+from the repository root. The input of `sum` is a nonnegative integer. The array has at least
+that many integer entries.
+
+```js
+import { tk } from '@go-go-golems/compiler-toolkit';
+
+const Sums = tk.ir('sums').use(tk.frag.cfg, tk.frag.regions)
+  .op('load', { args: 2, type: 'i32', ambient: true, speculate: false,
+    eval: ([t, i]) => t[i] })
+  .op('sum', {
+    args: 1, type: 'i32',
+    regions: () => [['i32']],
+    eval: ([n], _attrs, _ctx, _v, [body]) => {
+      let result = 0;
+      for (let i = 0; i < n; ++i) result = (result + body(i)[0]) | 0;
+      return result;
+    },
+  });
+
+const m = Sums.module();
+m.fn('prefix', ['n', 't'], (b, n, t) => {
+  b.ret(b.sum(n, (sub, i) => sub.load(t, i)));
+}, { types: ['i32', 'array'] });
+
+const t = [3, 1, 4, 1];
+console.log(m.run('prefix', [0, t]), m.run('prefix', [4, t])); // 0 9
+```
+
+`regions(args, attrs)` returns one array of parameter types per body. Here the only parameter is
+the index. The array `t` is captured. Returning a value, a list of values or nothing from a builder
+inserts the corresponding `yield`. At execution time `body(i)` returns a list of the yielded results.
+Even the empty sum builds one body. It performs no loads.
+
+| What to inspect | What it tells you |
+|---|---|
+| `v.regions`, `block.owner` | Which blocks belong to a value, and which value introduced a block |
+| `block.params`, `block.yields` | The local inputs and the operands returned by the body |
+| `block.values()`, `block.deep()` | Direct instructions in order, or the same order with each owner's bodies immediately after it |
+| `fn.values()`, `block.within(outer)` | The full traversal, or whether a block is inside a particular scope, including itself |
+| `v.type`, `v.typed(t)` | Read a result type, or give a parameter that has none its type. A `type` attribute supplies its own value |
+
+An op declares its result with a string or a function `type(v)`. The builder evaluates the
+function after constructing the bodies. It may check input types and throw on an invalid
+combination. `verifySSA` checks visibility and recomputes declared type functions after edits.
+
+A parameter gets its type when it is made (`opts.types` of `mod.fn`, the op's `regions`), or later through `typed(t)`.
+That is a change of the function like any other: the module logs `set-type`, cached analyses are computed again, and a
+snapshot refuses it. A type is given once. `typed` with another type throws, because the types of the values that use
+the parameter have been computed from the first one.
+
+The type function must return a stable result for the same inputs. Operation-specific widths
+and coercions still belong to the IR author.
+
+### Decide which work can move
+
+- `cse` shares a pure computation with dominated blocks and with later uses inside bodies.
+  Within a body, earlier computations are visible to its own nested bodies. A sibling cannot
+  reuse a value defined inside the first body. The owner itself is excluded from matching.
+- `sweep` follows the arguments of a live operation and its enclosing owners. A live owner
+  needs the body's parameters and yields. An unobserved store marked `into` can disappear
+  together with a body that existed only for that store. An observable store keeps its owners.
+- `hoist` moves a pure computation outside a body when neither its arguments nor its own
+  captures require that scope. `speculate: false` prevents the move unless the owner guarantees
+  execution with `runs(v)`. That promise must hold for **every** body of that operation.
+- `ambient: true` prevents `fold` from computing a value using only the arguments. A load
+  from a stable input may still be shared. Mark operations that observe mutable state with
+  appropriate effects. An owner with an effect in its body is itself impure.
+
+### Copy a body or lower it at a different site
+
+```js
+const copy = tk.lower(Sums, Sums, 'copy').same('sum', 'load', 'ret');
+const next = copy.run(m).apply(tk.std.cse).apply(tk.std.sweep).apply(tk.std.verifySSA);
+console.log(next.run('prefix', [3, t])); // 8
+```
+
+`same` copies shared operations, including their bodies, using the target IR's builder. It also
+remaps branch targets and edge arguments. Phi inputs are connected after the incoming values
+are available. To change a body explicitly, use the fifth argument of a lowering case.
+
+```js
+const Plain = tk.ir('plain').use(tk.frag.cfg)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([x, y]) => (x + y) | 0 })
+  .op('load', { args: 2, eval: ([xs, i]) => xs[i] });
+
+// Specialize this function for calls whose first argument is exactly four.
+const four = tk.lower(Sums, Plain, 'four terms').same('load')
+  .op('sum', (v, b, _args, _blocks, inner) => {
+    let total = b.const(0);
+    for (let i = 0; i < 4; ++i) {
+      const [term] = inner.body(v.regions[0], b, [b.const(i)]);
+      total = b.add(total, term);
+    }
+    return total;
+  }).run(m);
+console.log(four.run('prefix', [4, t])); // 9
+```
+
+`inner.body(region, builder, params)` lowers the body afresh at the current insertion point.
+The returned list has one entry per yielded operand. `inner.get(source)` reads an existing binding.
+`inner.set(source, target)` supplies a binding, for example for an enclosing index when extracting
+an inner computation. Bindings belong to the current function lowering.
+
+In a one-to-one lowering a case can pass a record to cooperating cases, for instance an expression
+and a bound on its error. Explicit cases must consume such records before an ordinary builder call.
+In a `{ many: true }` lowering, each lowered input is a list of target values. A scalar body
+parameter becomes a singleton list. A caller may also bind a whole list to one parameter.
+Each yield then returns a list for each source operand. `same` requires one target value per
+copied operand. Write a case when splitting or joining operands.
+
+### Emit structured text
+
+```js
+const js = tk.emit(Sums).doc({ summary: 'Emit the body of prefix.' })
+  .op('load', (_, [xs, i]) => xs + '[' + i + ']')
+  .op('sum', (v, [n], out) => {
+    const acc = out.fresh('sum'), i = out.fresh('i');
+    out.line('let ' + acc + ' = 0;');
+    out.line('for (let ' + i + ' = 0; ' + i + ' < ' + n + '; ++' + i + ') {');
+    out.indented(() => {
+      const [term] = out.body(v.regions[0], [i]);
+      out.line(acc + ' = (' + acc + ' + ' + term + ') | 0;');
+    });
+    out.line('}');
+    return acc;
+  })
+  .op('ret', (_, [x], out) => out.line('return ' + x + ';'));
+console.log(js.help().summary); // Inspect the declaration without running a case.
+console.log(js.run(m.fn('prefix'), ['n', 't']));
+```
+
+`tk.emit(ir, name?)` registers cases with `op(kind, callback)` or `op(kinds, callback)`.
+A case returns an expression or writes complete lines. `declaring((value, name, text) => line)`
+customizes declarations. `inline((value, text) => boolean)` substitutes selected expressions
+at each use. Only inline computations safe to repeat at those uses.
+
+`run(fn, parameterNames, indent)` returns the text. The last argument sets the initial indentation.
+A writer supplies `line`, `indented`, `fresh`, `ref(value)` and `body(block, parameterNames)`.
+The owner chooses the point where the body appears. Its yielded expressions flow back to that
+owner. Names and bindings are local to one run. The same operations can emit nested loops for a
+second target by changing the callbacks.

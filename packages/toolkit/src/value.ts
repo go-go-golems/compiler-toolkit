@@ -32,6 +32,7 @@ export function newValue(op: Op, fields: Record<string, unknown>): Value<any> {
       block: null,
       fn: null,
       targets: null,
+      regions: null,
       incomingBlocks: null,
       edgeArgc: null,
       name: null,
@@ -40,6 +41,7 @@ export function newValue(op: Op, fields: Record<string, unknown>): Value<any> {
       _history: [],
       _erased: false,
       _cloneOf: null,
+      _type: undefined,
       _useAt: [],
       _useSlot: [],
     },
@@ -113,6 +115,8 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   declare fn: Fn<S>;
   /** a terminator's targets */
   declare targets: Block<S>[] | null;
+  /** the bodies this value owns (tk.frag.regions), each a block whose `owner` is this value */
+  declare regions: Block<S>[] | null;
   /** a phi's incoming blocks, one per argument */
   declare incomingBlocks: Block<S>[] | null;
   /** tk.frag.edges: how many of the arguments go to each target */
@@ -123,6 +127,8 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   declare _history: HistoryEntry[];
   declare _erased: boolean;
   declare _cloneOf: Value<any> | null;
+  /** the type, once known (see `type`) */
+  declare _type: unknown;
   /** per argument slot: where this value's use of it sits in that argument's `uses` (addUse) */
   declare _useAt: number[];
   /** per entry of `uses`: which argument slot of its user it is */
@@ -136,9 +142,30 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   get ir(): IR<S> {
     return this.op.ir;
   }
-  /** no effect and not a terminator: removable when unused, movable */
+  /** no effect and not a terminator: removable when unused, movable; with regions, nothing in them has an effect */
   get pure(): boolean {
-    return !this.op.spec.effect && !this.op.spec.terminator && this.op.name !== 'phi' && this.op.name !== 'arg';
+    if (this.op.spec.effect || this.op.spec.terminator || this.op.name === 'phi' || this.op.name === 'arg') return false;
+    return !this.regions || this.regions.every(r => r._values.every(v => v.pure || v.kind === 'arg' || v.kind === 'yield'));
+  }
+  /** the type of the result: what the op's `type` says, computed once; a parameter's is given (typed) */
+  get type(): any {
+    if (this._type === undefined) {
+      const t = this.op.spec.type;
+      this._type = typeof t === 'function' ? t(this as any) : t;
+    }
+    return this._type;
+  }
+  /** give a parameter its type, once: the types of the values that use it are computed from it */
+  typed(t: unknown): this {
+    this.fn._writable();
+    if (t === this._type) return this;
+    if (this._type !== undefined)
+      throw new TkError(`${this.ref} (${this.kind}) has the type ${fmt(this._type)} already: typed(${fmt(t)}) cannot change it`);
+    this._type = t;
+    const by = currentBy();
+    this._history.push({ by, what: `type set to ${fmt(t)}` });
+    this.fn._log(by, 'set-type', this);
+    return this;
   }
   /** does this value define a result? (terminators, stores and the like do not, and take no id) */
   get hasResult(): boolean {
@@ -331,9 +358,15 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
     else if (this.fn.expr) this.fn._exprValues.splice(this.fn._exprValues.indexOf(this), 1);
     this._erased = true;
     this._history.push({ by, what: why });
+    // what a value owns goes with it, last first
+    for (const r of this.regions ?? []) for (const v of r.values().reverse()) if (!v._erased) v._detach(by, why);
   }
-  /** a free expression as a tree; a value in a function as an instruction */
+  /** a free expression as a tree; a value in a function as an instruction, followed by its regions */
   toString(): string {
+    return this.regions ? this.head + this.regions.map(regionText).join('') : this.head;
+  }
+  /** the instruction without its regions: one line */
+  get head(): string {
     if (this.fn && this.fn.expr) {
       const attrs = this.op.attrNames.map(k => fmt((this.attrs as Record<string, unknown>)[k]));
       if (!this.args.length) return attrs.length ? `${this.kind} ${attrs.join(' ')}` : this.kind;
@@ -376,6 +409,11 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   }
 }
 
+const regionText = (r: Block<any>): string => {
+  const lines = r._values.filter(v => v.kind !== 'arg').map(v => '\n  ' + String(v).replace(/\n/g, '\n  '));
+  return ` {${r.params.length ? ` (${r.params.map(p => p.ref).join(', ')}):` : ''}${lines.join('')}\n}`;
+};
+
 /** run anything with applyTo(target) on a module, a function or an expression graph */
 export function applyPass(pass: Applicable, target: Module<any> | Fn<any>): unknown {
   if (!pass || typeof pass.applyTo !== 'function')
@@ -390,7 +428,7 @@ export function trace(v: Value<any>): Trace {
   let cur: Value<any> | null = v;
   while (cur && !seen.has(cur)) {
     seen.add(cur);
-    const text = String(cur);
+    const text = cur.head;
     let events = [...cur._history];
     let base: Value<any> = cur;
     while (base._cloneOf) {

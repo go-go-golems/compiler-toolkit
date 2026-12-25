@@ -5,11 +5,12 @@
 import { strict, checks, TkError } from './diag.ts';
 import { IR, Fragment } from './ir.ts';
 import type { Fn, GraphView } from './function.ts';
-import { cfg, ssa, edges, machine, REGS } from './frag.ts';
+import { cfg, ssa, edges, machine, regions, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
 import { Pass, Analysis, pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
 import { instrument, stage, trace, time, verify, skip, only, fuel } from './instrument.ts';
 import { Lowering } from './lower.ts';
+import { Emit } from './emit.ts';
 import { attr } from './data.ts';
 import { param } from './docs.ts';
 import { replay } from './replay.ts';
@@ -17,7 +18,7 @@ import { StageGraph } from './stages.ts';
 import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
 import { sets, constants, TOP } from './std/lattice.ts';
-import { fold, dce, cse, sweep, verifySSA } from './std/passes.ts';
+import { fold, dce, cse, sweep, hoist, verifySSA } from './std/passes.ts';
 import { liveness } from './std/liveness.ts';
 import { ssaBuilder } from './std/ssa.ts';
 import { asm } from './std/asm.ts';
@@ -30,7 +31,7 @@ const tkObject = {
   ir: (name: string): IR => new IR(name),
   /** a new fragment: members for values (.op), for builders (.builder), setup for IRs (.define) */
   fragment: (name: string): Fragment<{ ops: {}; value: {}; builder: {} }> => new Fragment(name),
-  frag: named('tk.frag', { cfg, ssa, edges, machine }),
+  frag: named('tk.frag', { cfg, ssa, edges, machine, regions }),
   /** a rule set over an IR's ops */
   rules: <S extends Shape>(name: string, ir: IR<S>): RuleSet<S> => new RuleSet(name, ir),
   /** a pass; V types the values .each(…) sees */
@@ -60,11 +61,13 @@ const tkObject = {
     name?: string,
     opts?: O,
   ): Lowering<F, T, O extends { many: true } ? true : false> => new Lowering(from, to, name, !!opts?.many) as any,
+  /** from an IR to text, from the outside in */
+  emit: <S extends Shape>(from: IR<S>, name?: string): Emit<S> => new Emit(from, name),
   attr,
   /** a compilation as a graph of stages */
   graph: (name: string): StageGraph => new StageGraph(name),
   view: named('tk.view', { graph: <N>(spec: GraphView<N>) => asGraph(spec) }),
-  std: named('tk.std', { fold, dce, cse, sweep, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
+  std: named('tk.std', { fold, dce, cse, sweep, hoist, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
   lattice: named('tk.lattice', { sets, constants, TOP }),
   regs: REGS,
   checks,
@@ -85,7 +88,8 @@ export { Documented } from './docs.ts';
 export type { Documentation, Help, Selection, Parameter, ParamControl, ParamMap, Settings } from './docs.ts';
 export type { Pass, Analysis, Pipeline, Combinator, ObserveStep } from './pass.ts';
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
-export type { Lowering, LowerCase } from './lower.ts';
+export type { Lowering, LowerCase, Inner } from './lower.ts';
+export type { Emit, EmitCase, Out } from './emit.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { Replay, ReplayOptions, ReplayPlan, ReplayStep, ReplayResult } from './replay.ts';
 export { Collection } from './collection.ts';
@@ -97,7 +101,7 @@ export type { Problem, Solution } from './std/dataflow.ts';
 export { VariableSsa } from './std/ssa.ts';
 export type { VariablePolicy } from './std/ssa.ts';
 export type { Asm, AsmLine } from './std/asm.ts';
-export type { CfgShape, SsaShape, EdgesShape, MachineShape, ValueOfBuilder } from './frag.ts';
+export type { CfgShape, SsaShape, EdgesShape, MachineShape, RegionsShape, ValueOfBuilder } from './frag.ts';
 export type * from './types.ts';
 export type { FragShape, Shape };
 export { Plan } from './plan.ts';

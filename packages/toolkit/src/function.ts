@@ -1,7 +1,7 @@
 // Blocks, functions, modules and the lifetime of cached analyses.
 import type { IR, Op } from './ir.ts';
 import { Value, newValue, countEdges, addUsesFrom, applyPass } from './value.ts';
-import { ALL_ATTRS } from './attributes.ts';
+import { copyEntries } from './attributes.ts';
 import { makeBuilder } from './cursor.ts';
 import type { Place } from './cursor.ts';
 import type { AnalysisLike, Applicable, BuilderOf, Edge, OpNames, ResultOf, Shape, Val, ValOf } from './types.ts';
@@ -34,10 +34,13 @@ export class Block<S extends Shape = any> {
   declare _predEdges: Map<Block<S>, number>;
   /** where in _values the last position search ended (T5: _indexOf looks there first) */
   declare _hint: number;
-  constructor(fn: Fn<S>, name: string) {
+  /** the value whose region this block is; null for a block of the function */
+  declare owner: Value<S> | null;
+  constructor(fn: Fn<S>, name: string, owner: Value<S> | null = null) {
     this.fn = fn;
     this._name = name;
-    fn._nameBlock(name, 1);
+    this.owner = owner;
+    if (!owner) fn._nameBlock(name, 1); // regions have no names of their own
     this._values = [];
     this._predEdges = new Map();
     this._hint = 0;
@@ -48,12 +51,35 @@ export class Block<S extends Shape = any> {
     return this._name;
   }
   set name(n: string) {
-    this.fn._nameBlock(this._name, -1);
+    if (!this.owner) this.fn._nameBlock(this._name, -1);
     this._name = n;
-    this.fn._nameBlock(n, 1);
+    if (!this.owner) this.fn._nameBlock(n, 1);
   }
   values(): Val<S>[] {
     return [...this._values];
+  }
+  /** its values, and after each one everything in its regions */
+  deep(): Val<S>[] {
+    const out: Val<S>[] = [];
+    const walk = (b: Block<S>) => {
+      for (const v of b._values) {
+        out.push(v);
+        if (v.regions) for (const r of v.regions) walk(r as Block<S>);
+      }
+    };
+    walk(this);
+    return out;
+  }
+  /** what a region yields: the arguments of its last value */
+  get yields(): Val<S>[] {
+    const t = this.terminator;
+    if (!t || t.kind !== 'yield') throw new TkError(`block ${this.name} does not end with yield`);
+    return [...t.args] as Val<S>[];
+  }
+  /** is this block `other`, or in a region (of a region …) of one of its values? */
+  within(other: Block<S>): boolean {
+    for (let b: Block<S> | null = this; b; b = b.owner ? b.owner.block : null) if (b === other) return true;
+    return false;
   }
   /** remove this block and everything in it (see fn.removeBlocks) */
   remove(): void {
@@ -213,6 +239,7 @@ export class Fn<S extends Shape = any> {
       loc: place.loc ?? null,
       _origin: [...(place.origin ?? [])],
       _history: [{ by, what: 'created' }],
+      _type: place.type,
     });
     addUsesFrom(v, 0);
     if (place.block) {
@@ -228,6 +255,7 @@ export class Fn<S extends Shape = any> {
   eraseAll(values: Iterable<Value<S>>): number {
     this._writable();
     const set = new Set<Value<any>>(values);
+    for (const v of [...set]) for (const r of v.regions ?? []) for (const x of r.deep()) set.add(x);
     for (const v of set) {
       if (v.fn !== this) throw new TkError(`eraseAll: ${v.ref} belongs to ${v.fn.name}, not ${this.name}`);
       const outside = v.uses.find(u => !set.has(u));
@@ -269,7 +297,7 @@ export class Fn<S extends Shape = any> {
       const to = b.succs.find(s => set.has(s));
       if (to) throw new TkError(`removeBlocks: ${b.name} still branches to ${to.name}`);
     }
-    this.eraseAll([...set].flatMap(b => b._values));
+    this.eraseAll([...set].flatMap(b => b.deep()));
     this.blocks = this.blocks.filter(b => !set.has(b));
     for (const b of set) this._nameBlock(b.name, -1);
     this._log(currentBy(), 'block');
@@ -318,12 +346,12 @@ export class Fn<S extends Shape = any> {
       );
     return b;
   }
-  /** the values in block order (an expression graph: in creation order), optionally of one op */
+  /** the values in block order, each followed by those in its regions (an expression graph: in creation order), optionally of one op */
   values(): Val<S>[];
   values<K extends OpNames<S>>(kind: K): ValOf<S, K>[];
   values(kind?: string): Val<S>[] {
     if (kind !== undefined) this.ir.ops().get(kind);
-    const all = this.expr ? [...this._exprValues] : this.blocks.flatMap(b => b._values);
+    const all = this.expr ? [...this._exprValues] : this.blocks.flatMap(b => b.deep());
     return kind === undefined ? all : all.filter(v => v.kind === kind);
   }
   get size(): number {
@@ -368,7 +396,7 @@ export class Fn<S extends Shape = any> {
       const nb = new Block<S>(g, b.name);
       g.blocks.push(nb);
       bmap.set(b, nb);
-      for (const a of ALL_ATTRS) if (a.has(b)) a.set(nb, a.get(b));
+      copyEntries(b, nb);
     }
     g.entry = bmap.get(this.entry)!;
     const copy = (v: Value<any>): Val<S> => {
@@ -381,18 +409,28 @@ export class Fn<S extends Shape = any> {
         _origin: [v],
         _history: [],
         _cloneOf: v,
+        _type: v._type,
       });
-      for (const a of ALL_ATTRS) if (a.has(v)) a.set(c, a.get(v));
+      copyEntries(v, c);
       map.set(v, c);
       return c as Val<S>;
     };
     g.params = this.params.map(copy);
-    for (const b of this.blocks)
+    const fill = (b: Block<S>, into: Block<S>): void => {
       for (const v of b._values) {
         const c = copy(v);
-        c.block = bmap.get(b)!;
-        c.block._values.push(c);
+        c.block = into;
+        into._values.push(c);
+        if (v.regions)
+          c.regions = v.regions.map(r => {
+            const nr = new Block<S>(g, r.name, c);
+            copyEntries(r, nr);
+            fill(r as Block<S>, nr);
+            return nr;
+          }) as any;
       }
+    };
+    for (const b of this.blocks) fill(b, bmap.get(b)!);
     for (const [v, c] of map) {
       c.args = v.args.map(a => map.get(a)!);
       addUsesFrom(c, 0);
@@ -409,7 +447,7 @@ export class Fn<S extends Shape = any> {
     const lines = [`fn ${this.name}(${this.params.map(p => p.ref).join(', ')}) {`];
     for (const b of this.blocks) {
       lines.push(`  ${b.name}:`);
-      for (const v of b._values) lines.push(`    ${v}`);
+      for (const v of b._values) lines.push(`    ${String(v).replace(/\n/g, '\n    ')}`);
     }
     lines.push('}');
     return lines.join('\n');
@@ -455,20 +493,20 @@ export class Module<S extends Shape = any> {
   }
   /**
    * fn(name) finds a function; fn(name, params, (b, ...params) => { … }, opts?) defines one. opts.entry names the entry
-   * block; opts.ids gives the parameters' ids (as an importer needs). A parameter named null has no name.
+   * block; opts.ids gives the parameters' ids (as an importer needs), opts.types their types. A parameter named null has no name.
    */
   fn(name: string): Fn<S>;
   fn<const P extends readonly (string | null)[]>(
     name: string,
     params: P,
     body?: (b: BuilderOf<S>, ...params: { -readonly [I in keyof P]: Val<S> }) => unknown,
-    opts?: { entry?: string; ids?: number[] },
+    opts?: { entry?: string; ids?: number[]; types?: unknown[] },
   ): Fn<S>;
   fn(
     name: string,
     params?: readonly (string | null)[],
     body?: (b: BuilderOf<S>, ...params: any[]) => unknown,
-    opts: { entry?: string; ids?: number[] } = {},
+    opts: { entry?: string; ids?: number[]; types?: unknown[] } = {},
   ): Fn<S> {
     if (params === undefined) {
       const f = this._fns.get(name);
@@ -483,7 +521,7 @@ export class Module<S extends Shape = any> {
     withBy(by, () => {
       f.entry = f.addBlock(opts.entry ?? 'entry');
       f.params = params.map((p, i) => {
-        const v = f._create(this.ir.ops().get('param'), [], { index: i }, { id: opts.ids?.[i] });
+        const v = f._create(this.ir.ops().get('param'), [], { index: i }, { id: opts.ids?.[i], type: opts.types?.[i] });
         return p === null ? v : v.named(p);
       });
       if (body) body(makeBuilder(this.ir, f, f.entry, { by }), ...f.params);
@@ -521,6 +559,22 @@ export class Module<S extends Shape = any> {
       if (!env.has(x)) throw new TkError(`${at.ref} (${at.kind}) reads ${x.ref} before it is computed`);
       return env.get(x);
     };
+    // a body of a region: runs its block once with these parameters and gives what it yields
+    const bodyOf = (r: Block<S>) => (...given: unknown[]): unknown[] => {
+      r.params.forEach((p, i) => env.set(p, given[i]));
+      for (const v of r._values) {
+        if (v.kind === 'arg') continue;
+        if (--fuel < 0) throw new TkError(`run ${name}: out of fuel (ctx.fuel) in a region of ${r.owner!.ref}`);
+        const a = v.args.map(x => val(x, v));
+        if (v.kind === 'yield') return a;
+        env.set(v, evalOf(v, a));
+      }
+      throw new TkError(`run ${name}: a region of ${r.owner!.ref} (${r.owner!.kind}) does not yield`);
+    };
+    const evalOf = (v: Val<S>, a: unknown[]): unknown => {
+      if (!v.op.spec.eval) throw new TkError(`${this.ir.name} op '${v.kind}' has no eval: give it one to run it`);
+      return v.op.spec.eval(a, v.attrs as any, ctx, v as any, v.regions ? v.regions.map(r => bodyOf(r as Block<S>)) : []);
+    };
     let blk = f.entry;
     let prev: Block<S> | null = null;
     let passed: unknown[] = [];
@@ -557,8 +611,7 @@ export class Module<S extends Shape = any> {
           }
           break;
         }
-        if (!v.op.spec.eval) throw new TkError(`${this.ir.name} op '${v.kind}' has no eval: give it one to run it`);
-        env.set(v, v.op.spec.eval(a, v.attrs as any, ctx, v as any));
+        env.set(v, evalOf(v, a));
       }
       if (!next) throw new TkError(`block ${blk.name} of ${name} has no terminator`);
       prev = blk;

@@ -93,6 +93,22 @@ export const ssa: Fragment<SsaShape> = new Fragment('ssa')
     },
   }) as any;
 
+// ------------------------------------------------------------------ regions
+export interface RegionsShape {
+  ops: { arg: { args: 0; attrs: {} }; yield: { args: '*'; attrs: {} } };
+  value: {};
+  builder: {};
+}
+
+/**
+ * regions: an op may own bodies (OpSpec.regions), each one block with parameters that ends with `yield`. A body runs as
+ * often as its owner's meaning says; there are no jumps in it. It may use every value that is visible at its owner.
+ */
+export const regions: Fragment<RegionsShape> = new Fragment('regions').define(ir => {
+  if (!ir.ops().has('arg')) ir.op('arg');
+  ir.op('yield', { args: '*', terminator: true });
+}) as any;
+
 // ------------------------------------------------------------------ edges
 /** an edge given as block.to(...args); checked against the builder's function */
 function edgeOf(b: { fn: any }, e: Edge | undefined, what: string): Edge {
@@ -150,7 +166,7 @@ export interface EdgesShape {
 export const edges: Fragment<EdgesShape> = new Fragment('edges')
   .define(ir => {
     ir.hasBlocks = true;
-    ir.op('arg'); // a block parameter: its place among block.params is its index
+    if (!ir.ops().has('arg')) ir.op('arg'); // a block parameter: its place among block.params is its index
     ir.op('jump', { args: '*', terminator: true, control: () => 0 });
     ir.op('br', { args: '*', attrs: { hint: 'any?' }, terminator: true, control: ([c]) => (c ? 0 : 1) });
     ir.op('switch', {

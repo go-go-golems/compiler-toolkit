@@ -18,6 +18,7 @@ const RESERVED = new Set([
   'block',
   'fn',
   'targets',
+  'regions',
   'incomingBlocks',
   'edgeArgc',
   'name',
@@ -160,11 +161,11 @@ export class IR<S extends Shape = BaseShape> extends Documented {
     self._defineOp('param', { attrs: { index: 'int' } });
     return self;
   }
-  /** define an op: { args: count | '*', attrs: { name: type }, eval(args, attrs, ctx, v), effect, terminator, … } */
-  op<const N extends string, const A extends AttrDecl = {}, const C extends number | '*' = 0>(
+  /** define an op: { args: count | '*', attrs: { name: type }, eval(args, attrs, ctx, value, bodies), effect, terminator, … } */
+  op<const N extends string, const A extends AttrDecl = {}, const C extends number | '*' = 0, R = undefined>(
     name: N,
-    spec: OpSpec<A, C> & { attrs?: NoReservedAttrs<A> } = {},
-  ): IR<WithOp<S, N, { args: C; attrs: A }>> {
+    spec: OpSpec<A, C, true> & { attrs?: NoReservedAttrs<A>; regions?: R } = {},
+  ): IR<WithOp<S, N, { args: C; attrs: A; regions: R extends (...a: any[]) => any ? true : false }>> {
     if (typeof name !== 'string' || !/^[A-Za-z_][\w.]*$/.test(name))
       throw new TypeError(`op name ${describe(name)} is not an identifier`);
     if (name in Builder.prototype)
@@ -183,7 +184,8 @@ export class IR<S extends Shape = BaseShape> extends Documented {
           `op ${name}: attr '${a}' has unknown type '${t}'${didYouMean(t, Object.keys(ATTR_TYPES))} ` +
             `(types: ${Object.keys(ATTR_TYPES).join(', ')})`,
         );
-      if (a in Value.prototype || RESERVED.has(a))
+      // an attribute named `type` is the value's type
+      if (a !== 'type' && (a in Value.prototype || RESERVED.has(a)))
         throw new TypeError(`op ${name}: attr '${a}' would hide the value member '${a}'`);
     }
     if (spec.eval !== undefined && typeof spec.eval !== 'function')
@@ -194,7 +196,9 @@ export class IR<S extends Shape = BaseShape> extends Documented {
       this.opsProto[name] = function (this: Builder<any>, ...a: unknown[]) {
         return this._make(op, a);
       };
-    if (!this.constOp && (spec.constant || name === 'const') && args === 0 && op.attrNames.length === 1)
+    // its value, and in a typed IR its type as a second attribute
+    const typed = op.attrNames.length === 2 && op.attrNames[1] === 'type';
+    if (!this.constOp && (spec.constant || name === 'const') && args === 0 && (op.attrNames.length === 1 || typed))
       this.constOp = op;
   }
   ops(): Collection<string, Op> { return this.operations; }
@@ -239,7 +243,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
       if (memo.has(x)) return memo.get(x);
       const f = x.op.spec.eval;
       if (!f) throw new TkError(`${this.name} op '${x.kind}' has no eval: give it one to run it`);
-      const r = f(x.args.map(go), x.attrs as any, ctx, x as any);
+      const r = f(x.args.map(go), x.attrs as any, ctx, x as any, []);
       memo.set(x, r);
       return r;
     };

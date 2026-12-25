@@ -6,7 +6,7 @@
 import { COLD, Mid, mid, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block, Fn, Lowering, Module } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn, Inner, Lowering, Module } from '@go-go-golems/compiler-toolkit';
 import { computing, endOf, entering, typesOf } from './flow.ts';
 import type { Way } from './flow.ts';
 import { meaningOf } from './means.ts';
@@ -83,13 +83,19 @@ function lowerFunction(fn: Fn<any>, types: Map<AnyValue, ValType>, b: AnyBuilder
     if (!x) throw new TypeError(`${fn.name}: ${v.ref} is used before it is computed`);
     return x;
   };
+  // A hand-written case sees the same bindings as the surrounding Mid lowering.
+  const inner: Inner = {
+    get,
+    set: (source, target) => { at.set(source, target as AnyValue); },
+    body: () => { throw new TypeError('toMid: lower nested bodies before translating a control-flow graph'); },
+  };
   for (const block of (fn.get(tk.std.depthFirst).rpo as Block<any>[])) {
     b.at(blocks.get(block)!);
     for (const v of computing(block)) {
       b.origin(v);
       const args = v.args.map(get), by = lowering?.cases.get(v.kind), o = meaningOf(v.op);
       if (!by && !o) throw new TypeError(`${fn.name}: ${v.kind} has no meaning and no case in a lowering: it needs one of them`);
-      const r: unknown = by ? by(v, b as never, args, blocks) : o!.means(m, args, v.attrs);
+      const r: unknown = by ? by(v, b as never, args, blocks, inner) : o!.means(m, args, v.attrs);
       const x = typeof r === 'number' || typeof r === 'bigint' ? (m as any)[o!.gives].const(r) : r;
       if (x) at.set(v, x);
     }

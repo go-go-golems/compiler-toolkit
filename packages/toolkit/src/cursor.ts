@@ -21,6 +21,8 @@ export interface Place {
   id?: number;
   targets?: Block<any>[];
   edgeArgc?: number[];
+  /** a parameter's type, if it is known from the start (later: v.typed) */
+  type?: unknown;
 }
 
 /** A builder: its methods are the IR's op names (opsProto); with checks on, it is a proxy that turns any other name into

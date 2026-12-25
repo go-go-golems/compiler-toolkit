@@ -200,9 +200,7 @@ flow.get('chip'); // '4 flip-flops placed'
 
 These points came up while a complete flow was built on the toolkit.
 
-- **Widths are attributes.** The toolkit does not check that the two arguments of an `add` have fitting widths. A
-  verifying pass of your own is worth having. The op that `fold` builds may have one attribute only, so a constant has no
-  width, and whoever reads it cuts it.
+- **Widths are attributes.** This example trims constants at their uses. For an IR that checks widths at construction, declare a [result type](guide.md#types) that checks the arguments of `add`. A constant may also carry a `type` attribute after its value.
 - **One result per value.** A full adder has a sum and a carry. Make them two ops with the same arguments, and `cse` and
   the mapper keep them together. A block RAM with 16 output bits needs one op for the memory and one for each bit.
 - **Reserved names.** An attribute cannot be called `name`, `args`, `uses` or `id`. The examples use `reg` and `pin`. An op

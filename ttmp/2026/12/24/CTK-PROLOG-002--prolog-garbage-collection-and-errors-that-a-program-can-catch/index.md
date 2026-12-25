@@ -1,7 +1,7 @@
 ---
 Title: Prolog garbage collection and errors that a program can catch
 Ticket: CTK-PROLOG-002
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -11,10 +11,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Garbage collection for compiled Prolog (P7), then catch/3, findall/3 and errors of arithmetic as terms (P4), on every engine."
-LastUpdated: 2026-12-24T02:29:53.37683651-05:00
-WhatFor: "To find the documents, scripts and outputs of this ticket."
-WhenToUse: "Before work on the memory or the errors of apps/prolog."
+Summary: Garbage collection for compiled Prolog (P7), then catch/3, findall/3 and errors of arithmetic as terms (P4), on every engine.
+LastUpdated: 2026-12-24T19:05:32.216284752-05:00
+WhatFor: To find the documents, scripts and outputs of this ticket.
+WhenToUse: Before work on the memory or the errors of apps/prolog.
 ---
 
 # Prolog garbage collection and errors that a program can catch

@@ -1,7 +1,7 @@
 ---
 Title: Datalog negation and best values
 Ticket: CTK-DATALOG-003
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: 'D3 and D4 of the logic engines roadmap: negated goals, and relations that keep the smallest or largest value for each key.'
-LastUpdated: 2026-12-24T02:14:59.135376403-05:00
+LastUpdated: 2026-12-24T19:05:17.11431046-05:00
 WhatFor: Finding the documents of this ticket
 WhenToUse: At the start of a review or of the implementation
 ---

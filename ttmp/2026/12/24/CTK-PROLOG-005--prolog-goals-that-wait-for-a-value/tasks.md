@@ -14,5 +14,5 @@
 
 ## TODO
 
-- [ ] The whole suite of `apps/prolog` in both modes, on the code that is combined with tables (the coordinator)
-- [ ] Goals that wait together with tables: Section 11 of the design guide
+- [x] The whole suite of `apps/prolog` in both modes, on the code that is combined with tables (the coordinator): r12532, r12543
+- [x] Goals that wait together with tables: Section 11 of the design guide, done in CTK-PROLOG-006

@@ -17,3 +17,7 @@
 - A defect of the design found in review: errors for full memory piled up in the side area (4ded1b6)
 - An error that is caught inside of a `findall/3` keeps its answers (8e57483). Speed measured on uu (r12444)
 - P7 and P4 are finished
+
+## 2026-12-24
+
+Merged into main with the pull requests of CTK-LOGIC-002 (#141, #144, #146)

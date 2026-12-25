@@ -12,3 +12,7 @@
 - The last round of part A: 119 tests in both modes, 146 random programs, eleven planted mistakes (four of them needed new tests), the README, and the seven programs timed on uu
 - After the review: the tests ask many questions of one compiled program (369 instead of about 3,640 s of CPU for `npm test`); the comments say what happens to terms that contain themselves; a binding makes no test for room any more. Twelve planted mistakes, all seen
 - Part B is merged with part A: three places where the halves depend on each other have tests; times on uu (r12470)
+
+## 2026-12-24
+
+Merged into main with the pull requests of CTK-LOGIC-002 (#141, #144, #146)

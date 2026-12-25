@@ -27,4 +27,4 @@ The numbers are those of the guide's Section 11, the tests those of Section 12.
 ## Step 3: report
 
 - [x] Draft of the project report in the vault, not committed there
-- [ ] Review of the report by the coordinator, commit and push of the vault
+- [x] Review of the report by the coordinator, commit and push of the vault

@@ -9,3 +9,7 @@
 - `3010e96` scripts for costs and planted mistakes; `1392821` README, the guide as built
 - `8318758` an unneeded test of the heap is gone, a test for the link between woken records is new, times on uu
 - `2b880f2` one load of the textbook for all tests of a process, counts for the gate (145 and 139; the second one is calculated)
+
+## 2026-12-24
+
+Merged into main with the pull requests of CTK-LOGIC-002 (#141, #144, #146)

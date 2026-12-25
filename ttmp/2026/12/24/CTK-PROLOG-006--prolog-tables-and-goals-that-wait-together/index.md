@@ -1,7 +1,7 @@
 ---
 Title: 'Prolog: tables and goals that wait, together'
 Ticket: CTK-PROLOG-006
-Status: active
+Status: complete
 Topics:
     - prolog
     - compilers
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-24T13:33:50.81470738-05:00
+LastUpdated: 2026-12-24T19:05:46.961946699-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

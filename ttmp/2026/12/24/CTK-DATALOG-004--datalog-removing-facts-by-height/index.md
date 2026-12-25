@@ -1,7 +1,7 @@
 ---
 Title: 'Datalog: removing facts by height'
 Ticket: CTK-DATALOG-004
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: 'D5 of the logic engines roadmap: removing a fact costs about what it changes, by following the lost rows and their heights.'
-LastUpdated: 2026-12-24T07:12:42.26706322-05:00
+LastUpdated: 2026-12-24T19:05:20.684056612-05:00
 WhatFor: Finding the documents of this ticket
 WhenToUse: At the start of a review or of the implementation
 ---

@@ -1,7 +1,7 @@
 ---
 Title: 'Prolog: built-in predicates, and clauses that change'
 Ticket: CTK-PROLOG-003
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: 'P5 and P6 of the logic engines roadmap: built-in predicates for terms, order, text and output, and clauses that a program adds and removes.'
-LastUpdated: 2026-12-24T08:30:55.127350345-05:00
+LastUpdated: 2026-12-24T19:05:36.056813349-05:00
 WhatFor: Finding the documents of this ticket
 WhenToUse: At the start of a review or of the implementation
 ---

@@ -56,7 +56,8 @@
 - [x] Vault report for phase 4 as a whole
 - [x] What the long random round found (r12524: 11 of 208 items): two mistakes in the engines and two in the tests, `9c4372f`
 - [x] The narrowed checkpoint on the final code of `ctk/logic-phase-4` (r12532: PASS, 177 items), then its pull request ([#146](https://github.com/go-go-golems/compiler-toolkit/pull/146), a draft on top of #144)
-- [ ] #146: after #144 is merged, merge `main` into the branch, GitHub's test job once, then ready. Merged only by the user's word
+- [x] #146: merged by the user on 2026-12-25 (UTC), before GitHub's test job on it had finished. r12543: Prolog on both machines, PASS
+- [ ] GitHub's test job on `main` at `8641b84`, the first code that has #143 and #146 together
 
 ## Phase 5: on demand
 

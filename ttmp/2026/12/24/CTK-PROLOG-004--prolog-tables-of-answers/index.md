@@ -1,7 +1,7 @@
 ---
 Title: Prolog tables of answers
 Ticket: CTK-PROLOG-004
-Status: active
+Status: complete
 Topics:
     - prolog
     - compiler
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-24T11:17:17.632225985-05:00
+LastUpdated: 2026-12-24T19:05:39.76717539-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

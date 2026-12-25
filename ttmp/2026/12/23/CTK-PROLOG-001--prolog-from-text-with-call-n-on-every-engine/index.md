@@ -1,7 +1,7 @@
 ---
 Title: Prolog from text with call N on every engine
 Ticket: CTK-PROLOG-001
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -11,10 +11,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Prolog programs as text through prolog.open, goals as terms with call/N, and the RV32 emulator as an engine. Built: P1, P2 and P3 are merged on ctk/prolog-001."
-LastUpdated: 2026-12-23T23:50:43.712783279-05:00
-WhatFor: "Packages P1, P2 and P3 of the roadmap CTK-LOGIC-002, and the test tools."
-WhenToUse: "Before working on apps/prolog."
+Summary: 'Prolog programs as text through prolog.open, goals as terms with call/N, and the RV32 emulator as an engine. Built: P1, P2 and P3 are merged on ctk/prolog-001.'
+LastUpdated: 2026-12-24T19:05:28.292097766-05:00
+WhatFor: Packages P1, P2 and P3 of the roadmap CTK-LOGIC-002, and the test tools.
+WhenToUse: Before working on apps/prolog.
 ---
 
 # Prolog from text with call/N on every engine

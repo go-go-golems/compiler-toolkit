@@ -14,3 +14,7 @@
 - Both parts together (`20edba2`): the new reader reads the library, `prolog.library`, 114 of 210 rows of the conformance table
 - Goals as terms on RV32: the arguments of a predicate behind the seventh go through memory (diary, Step 14)
 - The timing run on uu: the seven programs are as fast as before within 1.2 percent, except tak in machine code (3.6 percent slower, cause unknown). Draft of the project report, with a study of what the random generator shows (diary, Step 15)
+
+## 2026-12-24
+
+Merged into main with the pull requests of CTK-LOGIC-002 (#141, #144, #146)

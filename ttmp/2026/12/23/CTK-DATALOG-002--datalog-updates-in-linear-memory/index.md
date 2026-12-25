@@ -1,7 +1,7 @@
 ---
 Title: Datalog updates in linear memory
 Ticket: CTK-DATALOG-002
-Status: active
+Status: complete
 Topics:
     - backend
     - testing
@@ -21,7 +21,7 @@ RelatedFiles:
       Note: Tests of D2
 ExternalSources: []
 Summary: 'D1 and D2 of the logic engines roadmap: updates that begin with the new rows, in the database and in linear memory.'
-LastUpdated: 2026-12-23T23:50:43.456524752-05:00
+LastUpdated: 2026-12-24T19:05:13.85535954-05:00
 WhatFor: Finding the documents of this ticket
 WhenToUse: At the start of a review or of the implementation
 ---

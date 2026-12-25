@@ -1,7 +1,7 @@
 ---
 Title: Prolog goals that wait for a value
 Ticket: CTK-PROLOG-005
-Status: active
+Status: complete
 Topics:
     - prolog
     - compiler
@@ -19,7 +19,7 @@ RelatedFiles:
       Note: Random programs beside the textbook
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-24T12:10:26.09000876-05:00
+LastUpdated: 2026-12-24T19:05:43.290625185-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

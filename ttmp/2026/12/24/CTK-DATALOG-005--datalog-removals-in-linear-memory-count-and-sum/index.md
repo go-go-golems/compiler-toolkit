@@ -1,7 +1,7 @@
 ---
 Title: 'Datalog: removals in linear memory, count and sum'
 Ticket: CTK-DATALOG-005
-Status: active
+Status: complete
 Topics:
     - backend
     - testing
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: 'D6 and D7 of the logic engines roadmap: the database in linear memory can remove facts, and both databases can count and add up.'
-LastUpdated: 2026-12-24T08:58:45.481113771-05:00
+LastUpdated: 2026-12-24T19:05:24.358155051-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

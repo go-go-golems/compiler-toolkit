@@ -4,7 +4,7 @@ Compile one unsigned word per invocation. The same scalar expression becomes **V
 
 **Status** — Experimental. The example ran through Vulkan and WebGPU on a CPU Vulkan implementation. Intel IGA disassembled and reassembled the native output. The Xe-LP program and packet fragments have not run on hardware. No OS driver is installed or replaced.
 
-[What Mesa does and why](docs/mesa.md) · [Index of pass calls](docs/passes.md) · [OS integration](docs/dispatch.md) · [Tests](test/compute.test.ts)
+[What Mesa does and why](docs/mesa.md) · [Index of pass calls](docs/passes.md) · [OS integration](docs/dispatch.md) · [Chromium and Dawn](docs/chromium.md) · [Tests](test/compute.test.ts)
 
 ## Run it
 
@@ -24,6 +24,7 @@ All three should print **2779096482** for `i = 1` and `x = 2`. The source is [ma
 | `map.spv` | Vulkan 1.1 shader module, SPIR-V 1.3 |
 | `map.wgsl` | WebGPU shader module |
 | `map.xelp` | Experimental Gen12.0 program, 16 bytes per instruction |
+| `map.lanes.xelp`, `example.lanes.curbe`, `example.lanes.idd` | Alternative program, constant data and descriptor for loaders supplying lane IDs in r1 |
 | `example.idd`, `example.load`, `example.walker` | Separate example state and command fragments at zero relative offsets, 256 words. Read [the launch contract](docs/dispatch.md) before using any binary. |
 
 ## Write one, extend the optimizer and inspect the result
@@ -49,9 +50,9 @@ The body callback builds SSA immediately. The compiler snapshots the module and 
 
 ## Accepted profile
 
-- One compute entry point named `main`, local size 8 × 1 × 1, one-dimensional dispatch. Allocate two **distinct** buffers of at least four bytes per invocation. Set/group 0 uses binding 0 for input, 1 for output. Both are contiguous arrays of unsigned 32-bit words. The only index is the global X coordinate.
+- One compute entry point, named `main` by default, local size 8 × 1 × 1, one-dimensional dispatch. Allocate two **distinct** buffers of at least four bytes per invocation. Set/group 0 uses binding 0 for input, 1 for output. Both are contiguous arrays of unsigned 32-bit words. The only index is the global X coordinate.
 - Use the exact declaration and indexing templates from the example or the emitted WGSL. Vary the expression and add sequential `uint` or `let` definitions. The parser supports parentheses, unsigned literals with a `u` suffix, `+ * & | ^ << >>` and constant shifts 0 through 31. Use parentheses around mixed expressions. See [source.ts](src/source.ts). It is a template subset for trusted programs. It does not implement either language's full syntax, validation or diagnostics.
-- Validate external modules first with `spirv-val --target-env vulkan1.1`. [read.ts](src/read.ts) imports a narrow little-endian SPIR-V 1.3 profile including glslang's local temporaries. The reader checks the resource shape and rejects unrepresentable memory operations. It assumes a valid module. It is unsuitable as a security boundary.
+- Validate external modules first with `spirv-val --target-env vulkan1.1`. [read.ts](src/read.ts) imports a narrow little-endian SPIR-V 1.3 profile including glslang's local temporaries. For a renamed SPIR-V entry and remapped storage use `readSpirv(bytes, { entryPoint: 'tint_cs_0', input: [2, 7], output: [2, 4] })`. Pairs are [set, binding]. The host must install the two effective resource ranges in input/output order at BTIs 0 and 1. The reader checks the resource shape and rejects unrepresentable memory operations. It assumes a valid module. It is unsuitable as a security boundary.
 - The fixed map wrapper always binds and reads the input, even when the expression ignores it. There is no partial last workgroup, data-dependent control flow, floating point, atomics, textures, shared memory or graphics stage. The native allocator reports pressure overflow. It cannot spill.
 
 ## Verify with independent tools
@@ -63,6 +64,8 @@ Run `sh examples/verify.sh` from this directory with a C compiler, Vulkan SDK an
 For WebGPU, serve this directory on localhost. In the browser console, run the following after building `dist/demo`.
 
 ```js
+const { probe } = await import('./examples/probe.mjs');
+console.log(await probe(navigator.gpu)); // 4 words, no user shader
 const { verify } = await import('./examples/webgpu.mjs');
 const code = await (await fetch('./dist/demo/map.wgsl')).text();
 console.log(await verify(navigator.gpu, code)); // 256

@@ -24,6 +24,10 @@ if (out) {
   put('map.wgsl', graph.get('wgsl'));
   put('map.spv', graph.get('spirv'));
   put('map.xelp', graph.get('xelp'));
+  const lanes = graph.get('xelpLanes');
+  put('map.lanes.xelp', lanes.code);
+  put('example.lanes.curbe', lanes.curbe);
+  put('example.lanes.idd', lanes.dispatch(256, 0, 0).descriptor);
   const d = dispatch(256, 0, 0);
   put('example.idd', d.descriptor);
   put('example.load', d.load);

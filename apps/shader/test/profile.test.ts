@@ -1,6 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compiler, kernel, demo, readSpirv } from '../src/index.ts';
+import { littleEndian } from '../src/words.ts';
+
+test('pipeline layout matches renamed entry, remapped storage and vector invocation ID', () => {
+  // Equivalent to a direct map but load the whole vec3 and extract X.
+  const bytes = compiler(kernel(demo)).get('spirv');
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const words = Array.from({ length: bytes.length / 4 }, (_, i) => data.getUint32(i * 4, true));
+  const out = words.slice(0, 5);
+  let vector = 0, gid = 0, loaded = 0, component = 0;
+  for (let i = 5; i < words.length; i += words[i] >>> 16) {
+    const op = words[i] & 65535;
+    const a = words.slice(i, i + (words[i] >>> 16));
+    if (op === 15) {
+      gid = a[a.length - 1];
+      // "tint_cs_0", NUL-padded, followed by the interface ID.
+      out.push((7 << 16) | 15, a[1], a[2], 0x746e6974, 0x5f73635f, 0x30, gid);
+      continue;
+    }
+    if (op === 71 && a[2] === 34) a[3] = 2;
+    if (op === 71 && a[2] === 33) a[3] = a[3] === 0 ? 7 : 4;
+    if (op === 23) vector = a[1];
+    if (op === 65 && a[3] === gid) {
+      loaded = a[2];
+      out.push((4 << 16) | 61, vector, loaded, gid);
+    } else if (op === 61 && a[3] === loaded) {
+      out.push((5 << 16) | 81, a[1], a[2], loaded, 0);
+      component = out.length - 1;
+    } else out.push(...a);
+  }
+  const layout = { entryPoint: 'tint_cs_0', input: [2, 7], output: [2, 4] } as const;
+  const binary = littleEndian(out);
+  assert.equal(readSpirv(binary, layout).run('main', [1, 2]), 0xa5a5a5a2);
+  assert.throws(() => readSpirv(binary), /entry/);
+  assert.throws(() => readSpirv(binary, { ...layout, entryPoint: 'tint_cs_1' }), /entry/);
+  assert.throws(() => readSpirv(binary, { ...layout, input: layout.output }), /overlapping/);
+  assert.throws(() => readSpirv(binary, { ...layout, output: [2, 5] }), /bindings/);
+  out[component] = 1;
+  assert.throws(() => readSpirv(littleEndian(out), layout), /InvocationId.x/);
+});
 
 test('map profile rejects malformed framing, vector widths, aliasing and arbitrary indices', () => {
   const bytes = compiler(kernel(demo)).get('spirv');

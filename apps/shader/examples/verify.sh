@@ -15,5 +15,7 @@ for path in examples/map.comp "$d/glslang.spv" "$d/direct/map.wgsl"; do
   "$d/verify" "$out/map.spv"
   iga64 -p=12p1 -d "$out/map.xelp" -o "$out/map.asm"
   iga64 -p=12p1 -a "$out/map.asm" -o "$out/reassembled.bin"
+  iga64 -p=12p1 -d "$out/map.lanes.xelp" -o "$out/lanes.asm"
+  iga64 -p=12p1 -a "$out/lanes.asm" -o "$out/lanes.bin"
   cat "$out/map.asm"
 done

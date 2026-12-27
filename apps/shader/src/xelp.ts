@@ -25,12 +25,14 @@ function send(sfid: number, desc: number, src0: number, src1: number, dest: numb
   ];
 }
 
-export function encode(p: Plan): Uint8Array {
+export function encode(p: Plan, fromPayload = false): Uint8Array {
   const w: number[] = [];
   // One thread per group. r0.1 is workgroup X. Construct x = 8*group + lane.
-  w.push(exec8 | 97, dst(3, uw) | 0x4000, 0, 0x76543210); // packed UV lane numbers
+  if (!fromPayload) w.push(exec8 | 97, dst(3, uw) | 0x4000, 0, 0x76543210); // packed UV lane numbers
   w.push(exec8 | 105, dst(4) | 0x8200, (ud << 24) | grf(0) | (4 << 3), 3);
-  w.push(exec8 | dist1 | 64, dst(1) | 0x200, (uw << 24) | region(4), region(3));
+  // With the lane vector in r1, consume its eight dwords before reusing r1 for global X.
+  const type = fromPayload ? ud : uw;
+  w.push(exec8 | dist1 | 64, dst(1) | 0x200, (type << 24) | region(4), region(fromPayload ? 1 : 3));
   w.push(exec8 | dist1 | 105, dst(2) | 0x8200, (ud << 24) | region(1), 2); // byte address
   // HDC1, one channel, SIMD8. mlen=1, rlen=1, BTI=0.
   w.push(...send(12, 0x02106e00, 2, 0, 4));
@@ -60,6 +62,27 @@ export function encode(p: Plan): Uint8Array {
 
 /** Offsets relative to the instruction and surface state bases. The OS installs the descriptor at slot zero. */
 export function dispatch(words: number, kernelOffset: number, tableOffset: number, descriptorOffset = 0) {
+  return state(words, kernelOffset, tableOffset, descriptorOffset, 0);
+}
+
+/** One cross-thread GRF containing local X, paired with code that consumes it. */
+export function lanePayload(plan: Plan) {
+  return {
+    code: encode(plan, true),
+    // Hardware loads a 64-byte chunk, while the descriptor exposes just its first GRF.
+    curbe: littleEndian([0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0]),
+    dispatch: (words: number, kernelOffset: number, tableOffset: number, descriptorOffset = 0) =>
+      state(words, kernelOffset, tableOffset, descriptorOffset, 1),
+  };
+}
+
+function state(
+  words: number,
+  kernelOffset: number,
+  tableOffset: number,
+  descriptorOffset: number,
+  crossThread: 0 | 1,
+) {
   if (!Number.isInteger(words) || words <= 0 || words % 8 || words > 8 * 65535)
     throw Error('expected 1..65535 full SIMD8 workgroups');
   if (!Number.isInteger(kernelOffset) || kernelOffset < 0 || kernelOffset >= 2 ** 48 || kernelOffset % 64)
@@ -77,7 +100,7 @@ export function dispatch(words: number, kernelOffset: number, tableOffset: numbe
   return {
     groups,
     bytesPerBinding: 4 * words,
-    // No samplers, CURBE data, barriers or shared memory. One thread. Disable mid-thread preemption.
+    // No samplers, barriers or shared memory. One thread. Disable mid-thread preemption.
     descriptor: littleEndian([
       kernelOffset,
       Math.floor(kernelOffset / 2 ** 32),
@@ -86,7 +109,7 @@ export function dispatch(words: number, kernelOffset: number, tableOffset: numbe
       tableOffset | 2,
       0,
       1,
-      0,
+      crossThread,
     ]),
     // MEDIA_INTERFACE_DESCRIPTOR_LOAD from dynamic state, 32 bytes at slot zero.
     load: littleEndian([0x70020002, 0, 32, descriptorOffset]),

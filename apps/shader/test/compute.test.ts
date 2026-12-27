@@ -18,10 +18,14 @@ function compare(body: Body, reference: (x: number, i: number) => number) {
       expected,
     );
   assert.deepEqual(execute(c.get('xelp'), input), expected);
+  const lanes = c.get('xelpLanes');
+  assert.deepEqual(execute(lanes.code, input, lanes.curbe), expected);
 }
 
 test('Xe-LP arithmetic and portable round trip across five workgroups', () => {
   compare(demo, (x, i) => (Math.imul(x, 3) + i) ^ 0xa5a5a5a5);
+  for (const k of [3, 65537, 0x80000001])
+    compare((b, _, x) => b.mul(b.const(k), x), (x) => Math.imul(x, k));
   compare(
     (b, i, x) => b.mul(x, b.add(x, i)),
     (x, i) => Math.imul(x, x + i),
@@ -87,6 +91,14 @@ test('Xe-LP descriptor and walker carry aligned state and the requested geometry
   const read = (a: Uint8Array, i: number) => new DataView(a.buffer, a.byteOffset).getUint32(i * 4, true);
   assert.equal(read(d.descriptor, 0) + read(d.descriptor, 1) * 2 ** 32, 2 ** 32 + 64);
   assert.equal(read(d.descriptor, 4) & 0xffe0, 96);
+  const lanes = compiler(kernel(demo)).get('xelpLanes');
+  assert.equal(read(d.descriptor, 7), 0);
+  assert.equal(read(lanes.dispatch(24, 2 ** 32 + 64, 96, 128).descriptor, 7), 1);
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, i) => read(lanes.curbe, i)),
+    [0, 1, 2, 3, 4, 5, 6, 7],
+  );
+  assert.throws(() => execute(lanes.code, input), /uninitialized/);
   assert.equal(read(d.load, 3), 128);
   assert.equal(read(d.walker, 7), 3);
   assert.equal(read(d.walker, 13), 255);

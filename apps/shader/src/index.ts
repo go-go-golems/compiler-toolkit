@@ -3,12 +3,13 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { check, optimize } from './ir.ts';
 import type { Shader } from './ir.ts';
 import { select, allocate } from './select.ts';
-import { encode } from './xelp.ts';
+import { encode, lanePayload } from './xelp.ts';
 import { spirv, wgsl } from './portable.ts';
 
 export { scalar, kernel, demo, optimize } from './ir.ts';
 export type { Body, Shader, Word } from './ir.ts';
 export { readSpirv } from './read.ts';
+export type { MapLayout } from './read.ts';
 export { readSource } from './source.ts';
 export { eu, select, heights, allocate } from './select.ts';
 export { dispatch } from './xelp.ts';
@@ -25,5 +26,6 @@ export function compiler(source: Shader, policy = optimize) {
     .node('wgsl', ['optimized'], wgsl)
     .node('selected', ['optimized'], (m) => select.run(m).apply(tk.seq(tk.std.cse, tk.std.dce, tk.std.verifySSA)))
     .node('allocated', ['selected'], (m) => allocate(m))
-    .node('xelp', ['allocated'], encode);
+    .node('xelp', ['allocated'], (p) => encode(p))
+    .node('xelpLanes', ['allocated'], lanePayload);
 }

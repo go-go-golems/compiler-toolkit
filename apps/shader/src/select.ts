@@ -35,6 +35,12 @@ export const select = tk
   .op('mul', (_, b, [x, y]) => {
     // x*y = x*lo16(y) + ((x*hi16(y)) << 16) mod 2^32. Never use the accumulator.
     if (x.is('mov')) [x, y] = [y, x];
+    // A shift and add replace the constant register and halfword multiply.
+    // With bit 16 or above set, this also avoids the second partial product.
+    if (y.is('mov') && y.imm > 2) {
+      const bit = y.imm - 1;
+      if ((bit & (bit - 1)) === 0) return b.add(x, b.shl(x, 31 - Math.clz32(bit)));
+    }
     const lo = b.mul16(x, y, false);
     if (y.is('mov') && y.imm <= 65535) return lo;
     return b.add(lo, b.shl(b.mul16(x, y, true), 16));

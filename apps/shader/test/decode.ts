@@ -2,7 +2,7 @@
 // but models neither scoreboard timing nor caches. Never use it as a hardware validator.
 import assert from 'node:assert/strict';
 
-export function execute(code: Uint8Array, input: Uint32Array): Uint32Array {
+export function execute(code: Uint8Array, input: Uint32Array, curbe?: Uint8Array): Uint32Array {
   const bytes = new DataView(code.buffer, code.byteOffset, code.byteLength);
   assert.equal(code.length % 16, 0);
   assert.equal(input.length % 8, 0);
@@ -10,6 +10,8 @@ export function execute(code: Uint8Array, input: Uint32Array): Uint32Array {
   for (let i = 0; i < input.length; i++) {
     const lane = i % 8;
     const registers = new Map<number, number>();
+    if (curbe)
+      registers.set(1, new DataView(curbe.buffer, curbe.byteOffset, curbe.byteLength).getUint32(lane * 4, true));
     function read(r: number) {
       const value = registers.get(r);
       if (value === undefined) throw Error('uninitialized r' + r);

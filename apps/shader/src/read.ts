@@ -34,8 +34,33 @@ function decode(data: Uint8Array) {
   return list;
 }
 
+/** Vulkan stage name and (descriptor set, binding) coordinates after frontend remapping. */
+export interface MapLayout {
+  entryPoint?: string;
+  input?: readonly [number, number];
+  output?: readonly [number, number];
+}
+
+function matchesName(entry: number[], name: string) {
+  // One interface ID follows the NUL-terminated, word-padded SPIR-V string.
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return false;
+  const count = Math.ceil((name.length + 1) / 4);
+  if (entry.length !== count + 3) return false;
+  for (let i = 0; i < count * 4; i++) {
+    const byte = (entry[2 + (i >>> 2)] >>> ((i & 3) * 8)) & 255;
+    if (byte !== (i < name.length ? name.charCodeAt(i) : 0)) return false;
+  }
+  return true;
+}
+
 /** Lift a global-X map. Refuse any pointer or memory effect that the wrapper cannot represent. */
-export function readSpirv(data: Uint8Array): Shader {
+export function readSpirv(data: Uint8Array, layout: MapLayout = {}): Shader {
+  const { entryPoint = 'main', input = [0, 0], output = [0, 1] } = layout;
+  requireProfile(
+    [input, output].every((p) => p.length === 2 && p.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) &&
+      (input[0] !== output[0] || input[1] !== output[1]),
+    'invalid or overlapping storage coordinates',
+  );
   const list = decode(data);
   const one = (op: number) => {
     const hits = list.filter((v) => v.op === op);
@@ -46,14 +71,14 @@ export function readSpirv(data: Uint8Array): Shader {
   const entry = one(15),
     main = one(54);
   requireProfile(
-    entry.length === 5 && entry[0] === 5 && entry[1] === main[1] && entry[2] === 0x6e69616d && entry[3] === 0,
-    'expected compute main with GlobalInvocationId',
+    entry[0] === 5 && entry[1] === main[1] && matchesName(entry, entryPoint),
+    'expected compute entry ' + entryPoint + ' with GlobalInvocationId',
   );
   requireProfile(one(16).join() === main[1] + ',17,8,1,1', 'expected LocalSize 8 1 1');
   one(248);
   one(253);
   one(56);
-  const gid = entry[4];
+  const gid = entry[entry.length - 1];
   const types = new Map<number, Inst>(),
     vars = new Map<number, number>();
   const constants = new Map<number, number>();
@@ -141,7 +166,9 @@ export function readSpirv(data: Uint8Array): Shader {
         } else {
           const struct = type(pointee, 30),
             arr = type(struct[1], 29);
-          const binding = decorations(k, 33);
+          const binding = decorations(k, 33),
+            set = decorations(k, 34);
+          const slot = [input, output].findIndex(([s, b]) => set === s && binding === b);
           requireProfile(
             storage === 12 &&
               struct.length === 2 &&
@@ -149,12 +176,11 @@ export function readSpirv(data: Uint8Array): Shader {
               decorations(pointee, 35) === 0 &&
               unsigned.has(arr[1]) &&
               decorations(arr[0], 6) === 4 &&
-              decorations(k, 34) === 0 &&
-              (binding === 0 || binding === 1) &&
-              !slots.has(binding),
-            'expected distinct set 0 storage bindings with stride 4',
+              slot >= 0 &&
+              !slots.has(slot),
+            'expected distinct storage bindings matching the pipeline with stride 4',
           );
-          slots.set(binding, k);
+          slots.set(slot, k);
         }
         vars.set(k, storage);
         break;
@@ -162,6 +188,7 @@ export function readSpirv(data: Uint8Array): Shader {
       case 61:
       case 62:
       case 65:
+      case 81:
         break;
       default:
         requireProfile(ops.has(op), 'unsupported opcode ' + op + ' at word ' + offset);
@@ -169,6 +196,7 @@ export function readSpirv(data: Uint8Array): Shader {
   }
   requireProfile(vars.get(gid) === 1 && slots.has(1), 'missing gid or output');
   return kernel((b, i, x) => {
+    const loadedGids = new Set<number>();
     const values = new Map<number, Word>(),
       pointers = new Map<number, number>();
     let result: Word | undefined;
@@ -192,6 +220,11 @@ export function readSpirv(data: Uint8Array): Shader {
         pointers.set(id, base);
       }
       if (op === 61) {
+        if (base === gid) {
+          requireProfile(a.length === 3 && type(ty, 23)[2] === 3, 'expected plain invocation ID load');
+          loadedGids.add(id);
+          continue;
+        }
         requireProfile(unsigned.has(ty) && a.length === 3, 'expected plain u32 load');
         if (local.has(base)) values.set(id, get(base));
         else {
@@ -199,6 +232,13 @@ export function readSpirv(data: Uint8Array): Shader {
           requireProfile(obj !== undefined && (obj === gid || obj === slots.get(0)), 'unsupported load');
           values.set(id, obj === gid ? i : x);
         }
+      }
+      if (op === 81) {
+        requireProfile(
+          unsigned.has(ty) && a.length === 4 && loadedGids.has(base) && index === 0,
+          'only GlobalInvocationId.x can be extracted',
+        );
+        values.set(id, i);
       }
       if (op === 62) {
         requireProfile(a.length === 2, 'unexpected memory operand');

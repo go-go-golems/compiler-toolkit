@@ -19,13 +19,26 @@
 
 The CLI emits illustrative offsets of zero. The OS allocator determines actual placements. Install the native kernel in GPU-visible instruction memory with required padding, executable permissions and visibility. Install two raw buffer surface states and corresponding binding table entries. BTI 0 is input. BTI 1 is output. Surface state layout, bounds, cache policy and addresses are the OS driver's responsibility. The register allocator never receives a host or GPU pointer.
 
+## Choose one thread payload
+
+The default `graph.get('xelp')` constructs its own lane IDs and pairs with `dispatch(...)`. It requires no cross-thread constants. An existing compute loader can instead supply eight lane IDs in r1 alongside the group ID in r0.1.
+
+```js
+const target = graph.get('xelpLanes');
+const packets = target.dispatch(256, kernelOffset, tableOffset, descriptorOffset);
+```
+
+Use `target.code` with `packets.descriptor`. In this mode descriptor dword 7 is 1, the cross-thread read length in GRFs. Provide `target.curbe`, a 64-byte constant buffer holding eight little-endian u32 values 0 through 7 followed by 32 padding bytes. Reserve space for both GRFs in the front end, load the constant buffer with MEDIA_CURBE_LOAD before descriptor load and dispatch, and expose only the first GRF to the thread. The kernel adds the group base to r1 in place, omitting the packed lane move. The example shrinks from 224 to 208 bytes. Supplying its code without the matching payload leaves the indices undefined.
+
+A loader that already constructs this state needs just the code and the binding contract. Compare its emitted state with the packets instead of inserting duplicate commands. A host API that counts invocations takes 256 for the example. The walker takes 32 groups. Keep both views disjoint and avoid extra per-thread arguments.
+
 ## Why these packets?
 
 [The Mesa command path](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/vulkan/genX_cmd_compute.c#L129) separates older media packets and GPGPU_WALKER from the compute walker used on newer chips. The [Gen12 schema](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/genxml/gen120.xml#L48) inherits packet definitions through several earlier generations.
 
 | Output | What it contributes |
 | --- | --- |
-| `descriptor` | 32-byte INTERFACE_DESCRIPTOR_DATA. Kernel entry, two binding table entries, one thread, zero push constants, no sampler or SLM, no barrier. Mid-thread preemption is disabled following [ANV's state setup](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/vulkan/genX_shader.c#L1250). |
+| `descriptor` | 32-byte INTERFACE_DESCRIPTOR_DATA. Kernel entry, two binding table entries, one thread, zero or one cross-thread GRF, no sampler or SLM, no barrier. Mid-thread preemption is disabled following [ANV's state setup](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/vulkan/genX_shader.c#L1250). |
 | `load` | 16-byte [MEDIA_INTERFACE_DESCRIPTOR_LOAD](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/genxml/gen60.xml) loading slot zero. |
 | `walker` | 60-byte [GPGPU_WALKER](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/genxml/gen80.xml#L1514) with right mask 0xff and bottom mask 0xffffffff followed by an 8-byte [MEDIA_STATE_FLUSH](https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-25.3.0/src/intel/genxml/gen110.xml#L1849). |
 

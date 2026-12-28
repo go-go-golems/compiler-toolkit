@@ -1,11 +1,11 @@
 // passes.ts — the CK optimizer: rewrite rules for JavaScript
-// numbers. Every rewrite keeps the exact result, -0 and NaN
-// included: `x + 0` is not `x`, `x * 0` is not 0. The front end
-// already leaves out what the wiring makes zero.
+// numbers. The default sign rules assume that a zero from a
+// subtraction need not keep its sign. Use strictZero to retain it.
+// Neither mode can discard x + 0 or replace x * 0 with 0.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { CK, NAME, evalOp } from './ir.ts';
-import type { V } from './ir.ts';
+import { CK, NAME, ORIGINS, evalOp } from './ir.ts';
+import type { Origin, V } from './ir.ts';
 
 const isK = (v: V): boolean =>
   v.kind === 'const' || v.kind === 'bool';
@@ -159,6 +159,7 @@ export const cse = tk
   .doc({ summary: 'merge values that compute the same thing' })
   .run((fn: any) => {
     const seen = new Map<string, V>();
+    const merged = new Map<V, Map<string, Origin>>();
     for (const v of fn.values() as V[]) {
       if (v.erased || !v.hasResult) continue;
       const ids = v.args.map((a: V) => a.id);
@@ -171,13 +172,37 @@ export const cse = tk
       if (got) {
         if (NAME.get(v) && !NAME.get(got))
           NAME.set(got, NAME.get(v)!);
+        const src = ORIGINS.get(v);
+        if (src) {
+          // replaceWith handles an empty destination. Two annotated
+          // copies require a union. Accumulate once per equivalence class.
+          let all = merged.get(got);
+          if (!all) {
+            all = new Map();
+            for (const o of ORIGINS.get(got) ?? [])
+              all.set(JSON.stringify(o), o);
+            merged.set(got, all);
+          }
+          for (const o of src) all.set(JSON.stringify(o), o);
+        }
         v.replaceWith(got);
       } else seen.set(key, v);
     }
+    for (const [v, all] of merged)
+      ORIGINS.set(v, Object.freeze([...all.values()]));
   });
 
 export const pipeline = tk.fixpoint(
   tk.seq(fold, simplify, tidy, cse, tk.std.dce),
+  { max: 30 }
+);
+
+// Both of these sign moves reverse the sign of a cancelling zero.
+const strictSigns = tk.pass('strict-signs').rules(
+  signs.without('neg-sub', 'sub-out')
+);
+const strictPipeline = tk.fixpoint(
+  tk.seq(fold, simplify, strictSigns, cse, tk.std.dce),
   { max: 30 }
 );
 
@@ -189,7 +214,7 @@ export interface PassReport {
   ms: number;
 }
 
-export function optimize(mod: any): PassReport {
+export function optimize(mod: any, strictZero = false): PassReport {
   const t0 = performance.now();
   const before = mod.snapshot();
   const size = () =>
@@ -199,7 +224,7 @@ export function optimize(mod: any): PassReport {
       0
     );
   const built = size();
-  mod.apply(pipeline);
+  mod.apply(strictZero ? strictPipeline : pipeline);
   const counts: Record<string, number> = {};
   for (const e of mod.diff(before).events) {
     const k = String(e.by).split(':')[0];

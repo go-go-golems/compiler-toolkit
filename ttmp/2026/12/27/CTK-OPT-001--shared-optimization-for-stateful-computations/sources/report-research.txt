@@ -1,0 +1,46 @@
+CTK c5e336e is the proposal and the earlier broadcast trace.
+bd8ab60 introduces scalar and per-instance calls. ba1abe7 adds
+sampleSchedule, test/sample-caller.ts and the Radio probe.
+F12 bbd483f radio-pair.js SHA256 matches the recorded script input.
+F12 c2fe067 supplies the two loop extents. F12 radio-pair.h shows the
+conversion to a stereo tail. No browser timing follows from this run.
+A model should see only the proposed public vault text and audience.
+
+Self-review before revision
+
+The diagram implies that the variation view feeds code emission. In
+src/schedule.ts only the options are shared. Show the separate branch
+and clarify what a reader gets by requesting variation.
+The claim that the script leaves the stereo suffix untested needs the
+F12 evidence for that separate check. At 7a607c3 the linked control
+matches for lengths (226,226), (258,226) and the reversed pair.
+The sentence on timing currently misses new evidence in F12 226709f
+sources/host-ablations.md. Add the three wall repeat rows. The sign
+changes against sharePhase when the order is reversed. This makes
+a stronger and more honest conclusion possible.
+Both runnable examples passed together on Node 24.18.0 via
+node --conditions=ctk-source --input-type=module. Inspecting the
+decision returned pair 3 with a two-step suffix for lane zero, and
+runs(pair) was zero. The ordered variant explains the shared generator.
+The earlier sine result in sources/trace.txt shows why matching only
+other CTK routes says less than matching an independent implementation.
+
+Later evidence from the F12 timing host
+python3 -I "$p/scripts/07-summary.py" notes/hw-runs/2026-12-27-cycle54-gen5-noise-opt-timing.txt
+reports frame-count agreement and paired differences [7.1,13.5,13.7,20.9] ms,
+median 13.6. For each seed 2 through 5, sharePhase minus voices is
+[6.9,5.1,9.9,6.0] ms. Statistically these four observations are
+descriptive. Device.js starts the page timer before postMessage and
+ends inside the reply callback. No inference about the speaker.
+
+Pi newcomer reading, prior to editing
+
+The retelling confused the phase recurrence and a carried point edge.
+Introduce the axis as an independence claim. State that controls follow
+the caller's clock and distinguish per-instance from Wasm instance.
+The term scalar is overloaded. Add a comparison table and name separate
+handoff strategies. Show step counts, binder arguments, expected receipt
+and overlap refusal. The reviewer asks for exact NaN frequencies and
+full source. We did not measure NaN incidence, so state the comparator
+and its limits and point to the source. Explain the precise measurement
+boundaries of code size, the host sweep, and the device timing.

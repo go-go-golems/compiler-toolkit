@@ -1,0 +1,16 @@
+For the Compiler Toolkit project report, edition 1
+
+Start with a developer who can read JS and arrays and has never
+encountered CK or the F12 sound editor. They should predict the second
+update of a two-value oscillator and identify which history survives
+a handoff. Introduce the note, phase, state and increment before the
+word kernel. Derive the typed argument from an unequal-input example.
+Replay the failed Wasm link and the successful second call, then map
+the same ordering onto the oscillator and both channels of a real note.
+
+Show how the point transform separates dependence from mathematical
+similarity. Teach the caller's obligation before presenting the graph.
+Explain the cost tie before interpreting any measured counts. Distinguish
+probe 03 (real kernel, synthetic controls, scalar suffix) from F12 bbd483f
+(stereo suffix). Use the field count to test the reader's mental model.
+End with the two-step caller test and what a passing check leaves open.

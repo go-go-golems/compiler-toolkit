@@ -1,0 +1,19 @@
+Independent model reader, draft only, 27 December. The reader predicted
+both state sequences, identified why the PRNG imposes order and chose the
+existing sample test as the first implementation site.
+
+Comprehension gaps before revision
+- Sections 1 and 6 let the word step switch from persistent state to a
+  proposed input without showing the change. Include both signatures.
+- Sections 3 and 7 blur the first client and shared analysis. Say who
+  implements bindings and who constructs actual groups.
+- Section 5 leaves channel placement and the shorter lane implicit. Work
+  the tail through both channel vectors.
+
+Technical check before revision
+- The current emitter splats input and accepts vector knobs. The fixture
+  keeps increment in unchanged state. Confirm proposed calling boundaries
+  and distinguish them from this host test. This was a model review.
+
+After revision
+The reader now explains why renaming the argument still broadcasts, assigns binding to CTK and grouping to F12, and preserves both histories for A when B ends.

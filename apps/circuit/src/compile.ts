@@ -31,7 +31,7 @@ import type { Compiled } from './host.ts';
 import { listing, toGLSL, toJS, toWGSL } from './print.ts';
 
 export type Source =
-  | { js: string }
+  | { js: string; strictZero?: boolean }
   | { net: Net; opts: NetOptions; plane?: false }
   | {
       net: Net;
@@ -63,7 +63,8 @@ export function compiler(source: Source, block = 1024) {
     )
     .node('opt', ['kernel'], (k: Kernel): Optimized => {
       const kernel = { ...k, mod: k.mod.clone() };
-      return { kernel, report: optimize(kernel.mod) };
+      const strict = 'js' in source && source.strictZero;
+      return { kernel, report: optimize(kernel.mod, strict) };
     })
     .node('plan', ['opt'], (o: Optimized): Plan => plan(o.kernel))
     .node('listing', ['opt', 'plan'], (o: Optimized, p: Plan) =>

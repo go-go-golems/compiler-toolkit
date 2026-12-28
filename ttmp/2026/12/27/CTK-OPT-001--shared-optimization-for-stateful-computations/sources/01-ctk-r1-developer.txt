@@ -1,0 +1,43 @@
+The system
+CTK compiles a restricted JavaScript kernel with persistent history into Wasm. A tick reads vector state from memory, applies f64x2 arithmetic, then writes new state and output. `lowerSample` emits this function. Ordinary inputs are scalar doubles, which it broadcasts with `f64x2.splat`.
+
+A success
+Storing separate increments in state works: with phases [0,10] and steps [2,3], two calls produce [4,16]. This confirms that histories can differ across lanes and that old state is read before new state is stored.
+
+A failure
+The ordinary calling convention has only one scalar input after the two pointers. Renaming `x` to `step` does not change lowering. Two voices therefore receive [4,14] instead of [4,16]. This is a contract failure, not an arithmetic error.
+
+What ran
+The supplied record runs two Node probes and a trace: an 11-instruction shared-input sample, the two-step state experiment, and three compiled fragments. No production Radio or drawing path ran. No timing, peak-memory measurement, F12 linker execution, or F12 checkout evidence is provided.
+
+Proposed
+Add a per-instance input binding in `lowerSample`, derive one ordered slot list for signature and reads, pass vectors from a Wasm wrapper, and extend the linker and validator. Later, Radio or drawing code would declare independent voices or points. Keep the first change test-only.
+
+First practical action
+Add a failing two-call test with unequal increments and nonzero initial phase, then factor the sample builder so the test wrapper and production lowering share one body.
+
+Where I first guessed
+I first guessed whether `ph` and `pm` were included when the text said each stereo instance uses four history vectors. That passage is inconsistent.
+
+Repairs
+
+1. Memory arithmetic
+Passage: "Each old stereo instance uses four history vectors... The proposed joint state uses six vectors."
+Interpretation: A stereo voice has `ph`, `pm`, `left.s1`, `left.s2`, `right.s1`, `right.s2`—six vectors. Two voices use twelve, and the joint layout uses six. If only four filter fields count, the comparison is eight versus four.
+Consequence: The claimed 128-to-96-byte reduction and the peak-memory advice are unsupported.
+Fix: List every field, state whether phases are per channel, and recount.
+Remaining question: Are carrier and modulator phases stored per channel or shared within a voice?
+
+2. Interface change
+Passage: Changing `lowerSample` alone creates a vector-accepting function; the linker must also validate types and lanes.
+Interpretation: Emitter and linker must change together.
+Consequence: An intermediate build can fail to link, or accept a well-typed vector with the wrong lane meaning.
+Fix: Keep the production signature until the caller and linker validate positions, types, and lane semantics; use a test-only wrapper first.
+Remaining question: Does existing knob and local remapping survive a v128 parameter without further machinery?
+
+3. Performance claims
+Passage: Six paired steps out of eight is 6/8 coverage; the cost formula is "a hypothesis to test."
+Interpretation: Coverage proves opportunity, not speed. No C1, C2, P, or Ct values exist.
+Consequence: Readers may present pairing or shared oscillators as measured improvements.
+Fix: Benchmark shared-oscillator filtering separately, then paired voices against the deployed baseline with identical external work and memory sampling.
+Remaining question: Tail costs, cache effects, and integration overhead remain unknown.

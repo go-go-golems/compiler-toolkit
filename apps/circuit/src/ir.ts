@@ -49,6 +49,19 @@ export const NAME = tk.attr<string>('ck.name', {
   follows: 'replace',
 });
 
+// Clones share these immutable entries. Calls include the source position
+// at which a helper was expanded, so two expansions can be distinguished.
+export interface Origin {
+  readonly line: number;
+  readonly column: number;
+  readonly endLine: number;
+  readonly endColumn: number;
+  readonly calls: readonly string[];
+}
+export const ORIGINS = tk.attr<readonly Origin[]>('ck.origins', {
+  follows: 'replace',
+});
+
 export const CK = tk
   .ir('ck')
   .use(tk.frag.cfg)

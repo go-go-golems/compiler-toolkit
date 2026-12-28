@@ -260,3 +260,135 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 | [`lower.ts`](src/lower.ts) | CK to Mid, one emitter for one, two or four lanes |
 | [`print.ts`](src/print.ts), [`fold.ts`](src/fold.ts) | JavaScript, GLSL, WGSL and the listing, in short lines |
 | [`compile.ts`](src/compile.ts), [`host.ts`](src/host.ts), [`run.ts`](src/run.ts) | the stage graph, memory layout, and driving a kernel |
+
+## Embedding a sample in a larger Wasm loop
+
+A caller that owns frame order and linear memory can lower just the
+arithmetic for one sample. By default each input supplies one value to
+both channels. Each control supplies a pair of values. A function
+with only scalar arguments can also be called directly from JavaScript.
+
+```js
+import { compiler, lowerSample } from '@go-go-golems/ctk-circuit';
+const g = compiler({js: 'function tick(x) {"use kernel"; return x*x;}'});
+const {wasm, midText} = lowerSample(g.get('opt').kernel);
+const mod = new WebAssembly.Module(wasm);
+const {memory, sample} = new WebAssembly.Instance(mod).exports;
+sample(0, 16, 3);
+console.log([...new Float64Array(memory.buffer, 16, 2)]); // 9, 9
+console.log(midText);
+```
+
+The generated function has two i32 byte offsets for state and output,
+followed by ordinary inputs and then knobs in declaration order.
+The default signature has one f64 per input and one v128 per knob. A Wasm caller can bind the two lanes of a knob independently.
+Allocate separate ranges for state and output with 16 bytes per
+element. Initialize the state lanes before starting a new signal.
+The function reads the current state and writes outputs and next
+state, one f64x2 per element. There is no return value. Inline or
+link this function in a module with enough space for the caller's
+layout. The method accepts time kernels without solver iterations.
+
+### Binding two independent inputs
+
+A pair of voices can use different step increments at every sample.
+A Wasm caller must supply a v128 for each name in `perInstance`.
+Keep inputs in source order, including unused arguments. The axis
+records what a lane means to the enclosing loop.
+
+```js
+import { sampleBinding } from '@go-go-golems/ctk-circuit';
+const kernel = g.get('opt').kernel;
+const voices = {axis: 'voice', perInstance: new Set(['x'])};
+const layout = sampleBinding(kernel, voices); // no Wasm emission
+console.log(layout.inputs[0]); // x, slot 0, v128, perInstance
+const pair = lowerSample(kernel, voices);
+const single = lowerSample(kernel, {...voices, shape: 'f64'});
+console.log(pair.binding.stateNames, single.binding.shape);
+```
+
+With `shape: 'f64'` one call advances one instance. All ordinary
+arguments and knobs use f64, and state and output fields take eight
+bytes each. With `shape: 'f64x2'` (the default), every state, output
+and knob holds a pair. The binding snapshots the ordered inputs,
+knobs, state and output names. Check them and the actual function
+signature before linking. WebAssembly cannot tell voices from channels.
+The caller in [sample.test.ts](test/sample.test.ts) imports the actual
+function and loads two independent numbers from staging memory.
+
+Use `optimizeMid: false` to omit the optional Mid pipeline on this
+path. Both paths verify the IR and use the same Wasm emitter.
+
+A kernel can expose the sign of a zero through its output. Set
+`strictZero` on a JavaScript source to omit the two CK sign rewrites
+that can reverse a zero. Both `-(x-y)` and `-x-y` must keep their own
+evaluation order when the inputs cancel. The default circuit
+optimization still assumes the sign of these zeros is unobservable.
+
+```js
+const js = 'function tick(x,y) {"use kernel"; return -(x-y);}';
+const g = compiler({ js, strictZero: true });
+const { origins, midText } = lowerSample(g.get('opt').kernel);
+console.log(origins, midText);
+```
+
+Each origin gives a one-based starting position, an exclusive end
+position and the path of calls that expanded the operation. Common
+subexpression elimination combines the origins of merged instructions.
+The serializable `origins` list uses the surviving Mid references.
+Inspect `ORIGINS.get(value)` to read a CK value's annotations directly.
+
+### Planning a paired prefix and a scalar suffix
+
+Use `sampleSchedule` for two finite runs of one optimized, solver-free
+time kernel. The caller owns both histories and commits results in the
+original order. The powers in this example use private outputs. There
+are no external reads and no other observable effects.
+
+```js
+import {sampleSchedule} from '@go-go-golems/ctk-circuit';
+const run = (allocation, steps) => ({
+  steps, accesses: [{allocation, start: 0, end: 8*steps, mode: 'write'}]
+});
+const trial = {
+  axis: 'voice', perInstance: ['x'], packing: 'trial',
+  copies: [run('a', 5), run('b', 3)], ordered: []
+};
+const plan = sampleSchedule(kernel, trial);
+plan.stages().get('decision').help({fn: 'tick'}); // no compilation
+plan.get('binding').inputs; // proposed pair, even if grouping is refused
+plan.get('variation'); // dependence on instance and local time by CK value
+plan.get('decision'); // pair 3, then copy 0 at local step 3 for 2 steps
+const vector = plan.get('pair');
+const suffix = plan.get('single');
+plan.set('trial', {...trial, ordered: ['shared random stream']});
+plan.get('pair'); // null
+plan.get('decision').reason; // shared random stream
+```
+
+The inputs are trusted, immutable compiler records. Replace a trial
+with `set` when anything changes. Supply both runs' complete memory
+accesses as half-open byte ranges in named allocations. Include external
+history, buffers, shared tables and any caller scratch. Include unresolved
+effects in `ordered`. Treat state as private to each voice. An algorithm
+where point B reads the previous point's result must keep that state in
+the kernel or declare the dependency in the caller. On the `point` axis
+any CK history prevents grouping. Unknown calls belong in `ordered`.
+A vector step assumes space for both lanes. Bounds, initial values,
+ordered preparation, and the eventual mix remain with the caller.
+
+`packing: 'off'` keeps the two runs in order. `'trial'` selects a legal
+pair even when it may cost more. `'estimate'` needs a `cost` record for
+this workload. Provide observed `single`, `pair` and `tail` costs per
+iteration and a total `setup` cost, all in the same units. The planner
+compares `single*(a+b)` with `setup+pair*min(a,b)+tail*abs(a-b)`.
+Missing observations, ties and losses keep the scalar order. Estimates
+never override an effect or storage conflict.
+
+The generated modules each implement one step. For the `pair` count,
+feed two values per distinct argument. For a suffix, copy the surviving
+lane of each state field into scalar state before running the remaining
+local indices. For a rejected pair follow the two `singles` spans in
+order, retaining any cross-run state required by the original program.
+Unused emitters return null. The graph reuses compiled steps across
+changes to span lengths that leave the required shapes unchanged.

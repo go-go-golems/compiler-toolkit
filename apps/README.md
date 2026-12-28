@@ -41,6 +41,7 @@ For an interactive version of the image and relational experiments, [build the W
 
 | Guide | Input and output | Where to start |
 | --- | --- | --- |
+| [Compute shaders](shader/README.md) | SPIR-V or u32 maps to WGSL, Vulkan SPIR-V and Intel Xe-LP | [Shader example](shader/examples/map.comp) · [Compilation stages](shader/src/index.ts) |
 | [EVM](evm/README.md) | Strict Yul blocks and objects to Cancun EVM bytecode | [CLI](evm/src/cli.ts) · [Change a pass and inspect the listing](evm/README.md#drive-the-compiler) |
 | [Game Boy](gb/README.md) | SM83 binary translation to RV32 code images for the ESP32-P4 | [Design notes](gb/docs/) · ROMs are external |
 | [JVM](jvm/README.md) | A verified Java 21 class using the supported integer bytecode subset to Mid | [Separate class file emitter](../packages/jvm/README.md) |

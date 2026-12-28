@@ -63,6 +63,7 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/prolog', expect: { 'checks-off': at(167), 'checks-on': at(159) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
+  { ws: 'apps/shader', expect: { 'checks-off': at(10), 'checks-on': at(10) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD
   // lanes against each other bit for bit; the shaders need a browser (npm run test:gpu) and are not a suite
   { ws: 'apps/circuit', expect: { 'checks-off': at(134), 'checks-on': at(134) }, arch: ['x64', 'arm64'] },

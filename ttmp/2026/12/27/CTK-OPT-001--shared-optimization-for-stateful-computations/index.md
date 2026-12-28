@@ -1,7 +1,7 @@
 ---
 Title: Shared optimization for stateful computations
 Ticket: CTK-OPT-001
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: Circuit compiler support for independent sample inputs and paired scheduling.
-LastUpdated: 2026-12-27T21:58:55.939518808-05:00
+LastUpdated: 2026-12-27T23:01:46.190245369-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

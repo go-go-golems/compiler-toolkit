@@ -23,3 +23,11 @@ Plan paired runs with checked caller effects, inspect CK variability and verify 
 ## 2026-12-27
 
 Record the Radio consumer and review evidence. Targeted checks passed. Internal remote gate awaits explicit authorization.
+
+## 2026-12-27
+
+After express permission, test r12546 and checkpoint r12550 passed on clean tree d0bca564e70874d3. Both architectures passed 141 checks in each mode and x64 type checking passed.
+
+## 2026-12-27
+
+Ticket closed

@@ -318,3 +318,97 @@ beside sources/report-research.txt for the edits made before handoff.
 The paired device trial is timed in the page from before posting the
 request until the reply handler. It does not time the speaker or imply
 a general acceleration of every movement.
+
+## Step 4: Verify the clean implementation on both gate hosts
+
+The approval recorded below resolved Step 3's outstanding gate
+requirement. The circuit gate passed for the committed implementation
+on both supported gate architectures. The checkpoint confirmed the
+same evidence on the same tree.
+
+### Prompt Context
+
+**User prompt (verbatim)** “Yes, run the CTK gates on uu and bling”
+
+**Assistant interpretation** Send the clean implementation checkout
+to the existing gate and request test followed by checkpoint.
+
+**Inferred user intent** Qualify the changes without uploading unrelated
+untracked files from the development directory.
+
+**Commit (code)** bd8ab60 and ba1abe7, qualified at 37aef44.
+The parent session published the report in go-go-parc at 865cfdf.
+
+### What I did
+
+Created a detached worktree at the last committed ticket revision.
+Ran these commands from its root, checking the test verdict before
+requesting checkpoint.
+
+```sh
+git status -sb
+npm run -s gate -- plan test --base c5e336e
+npm run -s gate -- test --base c5e336e --detach
+npm run -s gate -- wait r12546
+npm run -s gate -- plan checkpoint --base c5e336e
+npm run -s gate -- status r12546
+git status -sb
+npm run -s gate -- checkpoint --base c5e336e --detach
+npm run -s gate -- wait r12550
+```
+
+### Why
+
+The gate submits the worktree. The detached checkout excludes unrelated
+files in the developer's directory. The comparison base is the approved
+guide revision immediately preceding the implementation.
+
+### What worked
+
+```text
+PASS  test worktree (r12546) on tree d0bca564e70874d3 after 0:54: 33 items, 33 run, 0 shared, 0 already proven
+pass  test/apps/circuit @x64               uu        checks-off 141, checks-on 141
+pass  test/apps/circuit @arm64             bling     checks-off 141, checks-on 141
+pass  typecheck/apps/circuit @x64          uu        ok 1
+PASS  checkpoint worktree (r12550) on tree d0bca564e70874d3 after 0:00: 33 items, 0 run, 0 shared, 33 already proven
+pass  test/apps/circuit @x64               uu        checks-on 141, checks-off 141
+pass  test/apps/circuit @arm64             bling     checks-on 141, checks-off 141
+pass  typecheck/apps/circuit @x64          uu        ok 1
+```
+
+### What didn't work
+
+No failures occurred in these approved requests. The gate printed a
+version notice that the server scheduler and executors are b24aba9e4bbc
+while the checkout's tools/gate is 6be1c63176d2.
+
+### What I learned
+
+The planner reached the circuit tests and their type check. Both
+events required the same items. The checkpoint could reuse all 33.
+
+### What was tricky to build
+
+The old checkout includes untracked work. Keeping it untouched and
+using a separate clean checkout made the gate hash match the complete
+Git tree for 37aef44.
+
+### What warrants a second pair of eyes
+
+Treat r12550 as a verdict on r12546's evidence. It adds no independent
+performance or conformance sample.
+
+### What should be done in the future
+
+No remaining implementation task in this ticket. Timing of new
+instruments remains with the consuming application.
+
+### Code review instructions
+
+Compare `git diff c5e336e..37aef44 -- apps/circuit` with the ticket
+probes. Check gate IDs r12546 and r12550. No full manual suite was run.
+
+### Technical details
+
+The full tree is d0bca564e70874d3c9d31d57c14e8fd22235efdb.
+After qualification the remaining changes concern the ticket alone.

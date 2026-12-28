@@ -10,7 +10,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: Design study for compiler scheduling and state ownership.
+Summary: Circuit compiler support for independent sample inputs and paired scheduling.
 LastUpdated: 2026-12-27T21:58:55.939518808-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -18,7 +18,11 @@ WhenToUse: ""
 
 # Shared optimization for stateful computations
 
-This ticket is an architecture study. It establishes how to distinguish shared inputs from private state and where to prove that voice or vertex work may run together. F12-NOISE-OPT in the separate F12-OS checkout is the application plan. No toolkit API changes are included.
+The study led to a circuit application change in bd8ab60 and ba1abe7. The application compiles paired or scalar steps and exposes a schedule for two runs with declared external effects. F12-NOISE-OPT uses the emitter and controls its own loops. The shared toolkit package is unchanged.
+
+- [Implementation diary](log/02-circuit-implementation-diary.md)
+- [Radio verification](scripts/03-radio.mjs) and [recorded observations](sources/radio.txt)
+- [Circuit API and scheduling examples](../../../../../apps/circuit/README.md)
 
 - [Intern guide](design-doc/01-how-a-compiler-can-schedule-independent-voices-and-vertices.md)
 - [Host experiment](scripts/01-lanes.mjs) and [recorded results](sources/lanes.txt)

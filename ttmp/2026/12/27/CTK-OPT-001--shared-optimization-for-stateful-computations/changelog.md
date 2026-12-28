@@ -19,3 +19,7 @@ Bind changing inputs as Wasm vectors, add a scalar control and check the generat
 ## 2026-12-27
 
 Plan paired runs with checked caller effects, inspect CK variability and verify a full Radio pair plus its suffix against scalar calls.
+
+## 2026-12-27
+
+Record the Radio consumer and review evidence. Targeted checks passed. Internal remote gate awaits explicit authorization.

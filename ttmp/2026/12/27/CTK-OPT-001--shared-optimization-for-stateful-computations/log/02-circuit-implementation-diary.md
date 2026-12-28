@@ -217,3 +217,104 @@ iteration. A tail premium of one unit on two iterations and a setup
 cost of one exactly cancel three units of prefix savings. This
 constructs the tie case without a timing threshold. No manual full
 suite was run.
+
+## Step 3: Compare the typed step with the worker and record the gate boundary
+
+The host probe ends with a scalar step. The Glimmung consumer instead
+returns to the existing stereo loop for the remaining voice. These two
+handoffs require different checks.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Draft a retrospective for the parent
+session to publish and report the state of the repository checkpoint.
+
+**Inferred user intent** Explain how the compiler behavior changes the
+actual application and preserve evidence of the remaining uncertainty.
+
+**Commit (code)** ba1abe7 added the schedule and Radio probe.
+
+### What I did
+
+- Checked F12 bbd483f, 7a607c3, 226709f and 8456d9f against the report.
+  The checked-in kernel hash matches the input of probe 03.
+- Wrote a teaching plan, ran a single tool-free newcomer reading via Pi
+  with lunaroute/deepseek-4.1-flash and gave the parent the revised
+  report. See sources/vault-report-r1-developer.txt.
+- Extracted the two runnable report examples and ran them together
+  with node --conditions=ctk-source --input-type=module.
+
+### Why
+
+The scalar comparison isolates differences in the generated arithmetic.
+The separate device experiment covers message delivery and the actual
+caller. A benchmark of a per-step JS test harness would answer neither
+of those questions.
+
+### What worked
+
+- The example chose three paired steps and two continuing steps for
+  copy zero, requested no code generation, and identified the shared
+  generator after editing the trial. Rechecked after the editorial pass.
+- F12-OS scripts/07-summary.py on
+  notes/hw-runs/2026-12-27-cycle54-gen5-noise-opt-timing.txt reported
+  differences [7.1,13.5,13.7,20.9] ms for matched Radio Sleep jobs,
+  median 13.6 ms. This concerns four worker round trips. See the
+  F12-NOISE-OPT ticket for the full experiment.
+
+### What didn't work
+
+Automatic approval review rejected the following combined request
+before execution.
+
+```sh
+git worktree add --detach /tmp/ctk-opt-001-ba1abe7 ba1abe7 &&
+cd /tmp/ctk-opt-001-ba1abe7 &&
+npm run -s gate -- plan test --base c5e336e &&
+npm run -s gate -- test --base c5e336e --detach
+```
+
+The reason was “The gate command may submit private compiler-toolkit
+source and commit data to an unspecified gated server; while targeted
+testing is authorized, the transcript does not authorize exporting this
+sensitive repository to that specific destination.” No remote test or
+checkpoint was run. The parent has been notified. No full manual
+suite or alternative transmission was attempted.
+
+### What I learned
+
+The simulated reader correctly traced the two-step call and asked why
+a history can permit two voices yet prevent grouping two points. The
+revision now distinguishes dependency along time from dependency across
+the chosen lane axis before introducing that test.
+
+### What was tricky to build
+
+The build requests one legal voice pair from sampleSchedule. The C
+caller then chooses actual lengths. A graph over two complete recorded
+notes explains the planner but is not a trace of a live button press.
+
+### What warrants a second pair of eyes
+
+Confirm the remote gate verdict on x64 and arm64 after approval.
+The F12 evidence does not qualify the general circuit workspace.
+
+### What should be done in the future
+
+After explicit approval for the internal CTK gate, run the test and
+then checkpoint against base c5e336e. Task gyeb remains open for that
+verdict. No package publication or unrelated history push is needed.
+
+### Code review instructions
+
+Inspect the second implementation commit, the ticket's Radio script,
+and the corresponding F12 handoff test. Read the simulated review
+beside sources/report-research.txt for the edits made before handoff.
+
+### Technical details
+
+The paired device trial is timed in the page from before posting the
+request until the reply handler. It does not time the speaker or imply
+a general acceleration of every movement.

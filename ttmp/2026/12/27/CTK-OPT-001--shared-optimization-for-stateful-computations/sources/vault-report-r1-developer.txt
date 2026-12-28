@@ -1,0 +1,100 @@
+# Review from a new developer
+
+This is a strong technical note, and its central experiment is understandable. It is weaker as a guide to using the feature. I could explain what was proved, but I had to infer the main API workflow, the relationship between three different code shapes, and how much of the F12 caller is actually being exercised. The most important revision is to separate **data layout**, **parallel grouping**, and **live integration** more explicitly.
+
+## The problem, in my words
+
+The original compiler could use one SIMD instruction across stereo channels because both channels were doing the same arithmetic with the same scalar input. Both lanes received the same pitch increment through a broadcast. That works for left and right, but not for two independent notes, which need different increments on the same step.
+
+The change makes selected kernel inputs vector-valued. A paired step loads one increment per voice, performs the same arithmetic in both lanes, and stores one state value per voice. In the Radio kernel, this also changes what the lanes mean: instead of left and right channels of one note, they are now two notes. One oscillator calculation is shared by the two channels *within* each note, then the two channels are filtered separately. That is a useful saving even conceptually, because the original stereo arrangement appears to have computed the oscillator twice.
+
+The scheduler then handles the fact that two notes rarely have equal lengths. It runs them together for their common prefix, then finishes the remaining voice. It refuses to pair computations when a shared effect or storage dependency would make interleaving change the result. The cost model decides whether the pairing is worthwhile. This last part is a policy, not a correctness property.
+
+That is the right decomposition. The note states it clearly in pieces, but not at the point where a new developer needs it.
+
+## A normal use, as I had to reconstruct it
+
+1. Write a kernel in the restricted JavaScript form. Mark a declared input as varying per voice, as with `step`. The compiler keeps the declared argument positions, including unused arguments, but gives the marked slot a `v128` type. Other inputs remain scalar and are broadcast.
+2. Compile the CK graph into a paired sample and, if wanted, a scalar sample. State and output records are no longer implicitly stereo: the paired record contains lane A and lane B for each field. The caller must allocate and initialize memory in that layout.
+3. Describe a trial to `sampleSchedule`: two run lengths, their memory accesses, which inputs vary per voice, and any effects that must remain ordered. The planner checks history and overlap, chooses how much of the common prefix to pair, and can return either paired spans or an ordered schedule.
+4. Run the paired step. JavaScript cannot pass the vector directly, so a wrapper loads the paired controls from its own memory and calls the imported kernel with addresses into the kernel's memory. After each call, the caller reads the outputs and the updated state.
+5. At the end of the shorter run, retain the longer run's state. Convert it to whichever layout the remaining calculation uses and resume at the **original local index**, not at zero. Mix the two notes using their original onset positions.
+6. If two runs share a generator, a table with writes, or another ordered effect, declare it. If the dependency is undeclared, the planner cannot discover it from the arithmetic kernel.
+
+The note gives pieces of this sequence, but never one short end-to-end account with the outputs a developer should expect. The snippets also stop before showing how the selected schedule is executed.
+
+## Where a failure occurs
+
+There are several distinct failures, and the note should separate them more clearly:
+
+- **Interface failure.** Before the change, the wrapper and kernel had the same number of arguments but different types for the fourth one. Wasm rejected the import at instantiation. This is good evidence that the calling convention really changed. It does not establish that the lanes contain the intended values.
+- **Dependency failure.** If two voices consume numbers from one generator, pairing changes which voice gets which number. The planner cannot know that unless the caller declares the generator as ordered. The refusal naming the shared generator is the right behavior, but the note does not show what would happen if the declaration were omitted.
+- **Unsafe overlap.** If one copy writes memory that another reads or writes, pairing cannot be assumed safe merely because the calculations look independent. The note states the rule but gives no worked rejection.
+- **Unsupported recurrence.** The midpoint example is meant to show that state prevents pairing. As written, it does not distinguish itself from the phase recurrence, which also has state and is paired successfully. I could not tell whether the rule is about state generally, cross-lane dependence, or a restriction in the compiler's analysis.
+- **Handoff failure.** Pairing can be correct through the common prefix and still produce a wrong suffix if the remaining voice is unpacked incorrectly, its conversion duplicates or swaps fields, or its loop restarts at zero. The Radio probe uses a scalar suffix; the F12 caller uses the original stereo implementation. Therefore the probe does not test the actual handoff used by the application.
+- **Lane-order failure.** Both a stereo pair and a voice pair are `v128`. The linker can check metadata that says “this is the voice axis,” but not that lane zero really is A. Both generators must follow the same convention. A test is still needed to catch a reversed or incorrectly converted pair.
+
+## What ran, and what remains proposed
+
+According to the note, the following were exercised: the small lowering example; the old import-type failure; paired execution with changing independent increments, with and without the Mid optimizer; schedule decisions from inspection; and a Radio host probe over the recorded lengths, comparing two outputs and six state fields per voice step. The 586,752 count follows from the stated formula.
+
+The following remain unproved or only proposed:
+
+- The F12 C caller's conversion from packed voice state to the stereo loop, and its continuation at the correct local index. The note explicitly says this needs its own check.
+- End-to-end production behavior through Sleep, the mixer, and the played sound.
+- Any speed improvement. Instruction and code-size counts are not timings, and they omit control preparation, vector construction, separate buffers, conversion, and mixing.
+- The cost model's match to the actual runtime path. In particular, I could not tell whether the estimated tail is the scalar implementation used by the probe, the shared scalar control, or the original stereo loop used by F12.
+- Automatic production selection. The note says the planner is available to experiments and does not select the production loop on each button press, but it does not say whether a build step selects it, whether a developer chooses it manually, or whether it is used in production at all.
+- The claim that the tests exercise changes to run length and per-instance inputs; those tests and their outputs are not shown.
+
+## Passages where I had to guess
+
+> “The last two notes … required 34,752 and 38,592 internal calculations respectively.”
+
+I first read “internal calculations” as operations or instructions. Only later does the note establish that these are iterations at the internal 96 kHz sample rate. Say “sample steps” or “iterations” and give the rate in the opening.
+
+> “Per-instance sample inputs.”
+
+This is the most damaging term for a newcomer. “Instance” later means a Wasm instance. Here it means a value that differs in each voice lane of one compiled sample. I initially guessed it meant a fresh value on every function invocation. Define it before the first table and consider “per-voice” or “per-lane input” throughout.
+
+> “The planner conservatively keeps a point sequence with state in order.”
+
+The phase example has state and is paired. The midpoint example has state and is allegedly not. The difference must be stated before the example: is the history shared between points, does one point's update depend on another lane, or does the planner simply decline a class of recurrence that it cannot prove independent? As written, a reader has to invent the criterion.
+
+> “The scalar version consumes doubles … A calling program can choose to advance one complete stereo voice with scalar arithmetic.”
+
+Shortly afterward, the F12 caller “resumes the original stereo implementation.” Those are not obviously the same thing. I could not form a consistent picture of whether “scalar” means scalar lane type, scalar input, one voice rather than two, or the original stereo kernel driven by a scalar input. Make a separate table for the original stereo kernel, the new paired kernel, a shared-excitation scalar kernel, and the chosen tail. State which one each measurement and cost term refers to.
+
+> “Two such histories take 128 bytes. Six vectors take 96 bytes.”
+
+The arithmetic is simple once the layouts are known, but “two such histories” is ambiguous. Does it mean two voices, each with a four-vector stereo layout? Show the old and new tables side by side, with field counts and totals. Also distinguish state savings from extra output buffers, which the next paragraph mentions.
+
+> “A pair of result vectors carries [A.left, B.left] followed by [A.right, B.right].”
+
+This is plausible, but it introduces an output arrangement different from the state table, where lanes A and B are paired per field. A single diagram should show the paired input, six-field state, two output vectors, scalar tail, and stereo tail in the same orientation. Otherwise it is easy to transpose left/right and A/B.
+
+> “A developer can request the decision or a list of dependencies without generating either module.”
+
+The snippet changes the trial and reads `decision.reason`, but does not show how to request the dependency list. It also uses a different shape for the per-voice input than the earlier binding example, passes `packing: "trial"` without explaining the mode, and then updates a stage named `"trial"`. I could not tell whether these are intentional API distinctions or pseudocode. Show expected printed output for the original trial, the dependency list, and the changed decision.
+
+> “The paired step contained 337 decoded Wasm instructions and occupied 2,017 bytes as a module.”
+
+That sounds like a whole-module size, but the following sentence says these describe emitted functions. Give the measurement method and say exactly what is included: function body, module overhead, wrapper, or all three. Keep the important point that size and operation count can move differently, but make the figure precise.
+
+## Figures and evidence I could not check
+
+The note is candid about its limits, which helps. The main missing evidence is:
+
+- A two-line result for the comparison test, the exactness criterion for “agreed,” and whether any values were NaN or signed zero.
+- The old and new Radio layouts side by side, the complete kernel or at least its state/input schema, and the actual control schedule.
+- The note-length log used for 34,752 and 38,592, and the expected output of the Radio probe.
+- The emitted function sizes and instruction counts with the command or disassembly used to obtain them.
+- The scheduler's actual decision, dependency list, overlap rejection, and the tests that change run length and input binding.
+- The result of the F12 metadata check and any test of its C caller.
+- Timing for the complete enclosing loop.
+
+## What I would try first
+
+Do not start with a speed comparison. First reproduce the small binding and schedule examples with visible expected outputs. Then run the Radio probe and capture its complete report. Next, test the actual F12 suffix independently: initialize state from a paired run, perform the conversion, execute the remaining voice, and compare both channels and all state against a separate reference. Include cases where A is shorter and where B is shorter.
+
+Only after that would I time the whole loop: build controls, construct vectors, run paired and tail spans, convert state, mix the outputs, and play the resulting sound. Compare ordered evaluation, the paired version, and the shared scalar version described in the note. Measure the actual tail strategy used by the caller, not a different implementation. The note's distinction between “can this be paired?” and “is pairing faster?” is exactly right; the missing final step is showing that the measured candidate is the candidate the application will run.

@@ -1,0 +1,10 @@
+✔ drawing stages describe sites without executing author code (21.831084ms)
+✔ drawing retains effects, cold branches, signed zero and shadowing (3.177293ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 294.201553

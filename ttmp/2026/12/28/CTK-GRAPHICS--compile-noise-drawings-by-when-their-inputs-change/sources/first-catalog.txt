@@ -1,0 +1,26 @@
+[ 'source', 'plan', 'sites', 'javascript' ]
+sites 248
+static 11
+level 2
+none 235
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert(sites.some(s => s.geometry.includes("delayedLevel")))
+
+    at file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/28/CTK-GRAPHICS--compile-noise-drawings-by-when-their-inputs-change/scripts/02-catalog.mjs:29:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

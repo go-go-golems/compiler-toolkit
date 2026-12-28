@@ -123,3 +123,92 @@ passing the absolute CTK root directory.
 Half level yields local y coordinates 40.5 and 92.5. With origin 800
 the endpoints reach 840.5 and 892.5. The extra six strokes depend on
 a strict comparison with 0.03.
+
+## Step 2: Preserve call order and follow Echo's helper arguments
+
+The first catalog run revealed a missed dependency in a nested
+function. I followed the caller's parameters back through the closure
+and reran the whole drawing comparison. The new inventory exposed
+both the delayed envelope and the clock in Echo.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Build the frontend, probe passive inspection
+and count exact agreement before choosing a backend.
+
+**Inferred user intent:** Give backend implementers executable evidence.
+
+**Commit (design):** 044b179.
+
+### What I did
+
+Used the existing Acorn parser, lexical resolver and tk.graph. Added
+apps/js/src/drawing.ts, focused tests and a differential harness in
+scripts/02-catalog.mjs. The script takes a trusted F12 checkout as
+its only argument. Each catalog gets fresh private state.
+
+### Why
+
+Keeping an ordered site table and executable branches avoids flattening
+calls out of loops. Only a small set of read-only line samples qualifies
+for reuse. Treat helper calls conservatively where opaque work remains.
+
+### What worked
+
+node --conditions=ctk-source --test --test-name-pattern=drawing
+apps/js/test/drawing.test.ts passed both tests. The first complete
+catalog run saw 248 call sites. It agreed with 12,347 pen and envelope
+events, 305,457 Canvas actions after the pen and 3,106 scene actions.
+The next representable level above .03 enabled six more strokes.
+
+### What didn't work
+
+npm run check -w apps/js reported "Property 'part' does not exist on
+type 'Selection & { params: Readonly<{}>; }'." Replaced part with the
+documented fn selection. See sources/check-first.txt and check2.txt.
+
+node --conditions=ctk-source on scripts/02-catalog.mjs failed at
+"assert(sites.some(s => s.geometry.includes("delayedLevel")))".
+See first-catalog.txt. Echo passed q = p.lv(i * 0.17) to leg via s,
+which the nested P function captured. I added the union of the
+corresponding arguments at local arrow calls, preserving the opaque mark.
+
+npm run -s gate -- test --base 1b77b38 --detach submitted r12552 for
+the superseded first version. Its estimate was six hours for 41,786
+items. I ran npm run -s gate -- cancel r12552 after the failure above.
+No local workspace-wide tests were run.
+
+### What I learned
+
+A conservative dependency must remain visible to an inspector even
+when the corresponding geometry cannot be reused.
+
+### What was tricky to build
+
+D maps a fixed line through an inline callback. Only a pure translation
+by a known captured offset may cache the shifted array. Other closures
+remain in source order.
+
+### What warrants a second pair of eyes
+
+The pen consumes point arrays read-only. A consumer that mutates those
+arrays would not satisfy this contract.
+
+### What should be done in the future
+
+Make the change categories explicit and reduce the generated code size.
+Review the runtime handoff separately.
+
+### Code review instructions
+
+Inspect sources/clunk.json and the matching line in sources/sites.jsonl.
+Check the ordered branch tally in sources/catalog.txt. The source
+revision and invocation are in Step 1 and the script header.
+
+### Technical details
+
+The two Clunk translation sites and eleven static lines are candidates.
+These counts do not measure frame time. The generated catalog grew
+from 52,198 to 55,841 bytes in the first version.

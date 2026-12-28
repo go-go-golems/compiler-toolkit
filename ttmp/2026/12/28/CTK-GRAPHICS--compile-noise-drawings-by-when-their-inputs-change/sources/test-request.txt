@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+test main for compiler-toolkit on tree f9c6ba5e7b672ff0 (HEAD 044b179 + changes): 14 demands, 14 items before listing
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/os/keys                   x64
+  required    typecheck/os/garden                 x64
+  required    typecheck/os/postbox                x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    front/js                            x64
+  required    front/js                            arm64
+  required    test262/js                          x64
+  required    test262/js                          arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree f9c6ba5e7b672ff0 in 31.6 s
+bling: copied tree f9c6ba5e7b672ff0 in 31.8 s
+submitted r12552: test main: 41786 items, expected about 6 h (measured times)
+  listed 4 of 4 suites' items on uu in 3.8 s
+r12552
+npm run gate -- wait r12552   (explain ID: why one waits)

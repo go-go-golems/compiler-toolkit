@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+plan test on tree 112ea107cec6 against 1b77b38: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/js; outside the workspaces .gated-prepare.lock, apps/Untitled, os/IDEAS.md
+  request 1: test worktree: 14 demands, 14 items, about 420 core-minutes; expected about 30 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/js                            x64        1 item   19.0 min on 4  2dbcd6f11fc405a2?
+    required    test/apps/js                            arm64      1 item   19.0 min on 4  8b2d1eda643a831d?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  57bd1f7394a45db2?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  5b49de6b4146497f?
+    required    typecheck/os/keys                       x64        1 item       12 s on 1  bab43e265684d8ef?
+    required    typecheck/os/garden                     x64        1 item       12 s on 1  ce7bdf451e0df9be?
+    required    typecheck/os/postbox                    x64        1 item       12 s on 1  c20dad6e4548624f?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  0a8624491106aa84?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  69fdfa01d03a4a07?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  4885cf0ed3fba1ac?
+    why: the corpus through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    front/js                                x64        1 item    4.0 min on 2  2a6696d52f4b9b33?
+    required    front/js                                arm64      1 item    4.0 min on 2  12d770e2e83b3394?
+    why: test262's baseline through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    test262/js                              x64        1 item   30.0 min on 4  e58eefb98a4ae8d6?
+    required    test262/js                              arm64      1 item   30.0 min on 4  28d302714e95a8e5?

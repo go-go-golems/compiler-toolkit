@@ -1,0 +1,12 @@
+
+> @go-go-golems/ctk-js@0.1.0 check
+> tsc -p tsconfig.json
+
+src/drawing.ts(201,62): error TS2339: Property 'part' does not exist on type 'Selection & { params: Readonly<{}>; }'.
+npm error Lifecycle script `check` failed with error:
+npm error code 1
+npm error path /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/js
+npm error workspace @go-go-golems/ctk-js@0.1.0
+npm error location /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/js
+npm error command failed
+npm error command sh -c tsc -p tsconfig.json

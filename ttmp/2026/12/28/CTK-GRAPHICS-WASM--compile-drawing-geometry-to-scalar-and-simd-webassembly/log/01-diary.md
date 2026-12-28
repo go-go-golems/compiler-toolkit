@@ -97,3 +97,47 @@ Qualify the shared expression and execute both lanes.
 ### Code review instructions
 
 Read the first worked example and compare with host/noise-figures.js lines 403 to 453 in F12-OS. Inspect the loadAll case in apps/circuit/src/lower.ts.
+
+## Step 2: Check the emitted instructions and consumer
+
+The shared expressions must survive both backends. The two lane loads now agree with the scalar inputs.
+
+### Prompt Context
+
+See the design review step above for the user request.
+
+### What I did
+
+In 65760e9 changed point input loads in the circuit lowerer. In 64592d8 recorded the sampler endpoints and multiplier, generated both ordered sums and added named row packing and cost choices. F12 scripts 02-build.mjs and 03-trial.mjs compile and consume both artifacts.
+
+### Why
+
+The shared expressions must survive both backends.
+
+### What worked
+
+The narrowed checkpoint r12572 passed six jobs on uu and bling. Mesa rebuilt 400 bytes matching the installed vertex program. The compiler emitted two buffers with 33 pages each. Two targets matched 6,349,284 reference bytes over 135 cases.
+
+### What didn't work
+
+The first catalog run reported TypeError: F.joints is not iterable. The joints collection is one object, while parts is an array of objects. Using the same traversal as the inventory fixed it.
+
+### What I learned
+
+X and Y require independent loads even when all six matrix coefficients are shared.
+
+### What was tricky to build
+
+The placement descriptor must track changing local positions as well as paint.
+
+### What warrants a second pair of eyes
+
+The placement descriptor must track changing local positions as well as paint.
+
+### What should be done in the future
+
+Compare identical poses on the laptop and keep the control when audio or image qualification fails.
+
+### Code review instructions
+
+Run node --conditions=ctk-source with the F12 renderer ticket script 02-build.mjs and the CTK root argument. Check sources/affine.txt in CTK-GRAPHICS-WASM and compare the vertex source against 10-room.vert.

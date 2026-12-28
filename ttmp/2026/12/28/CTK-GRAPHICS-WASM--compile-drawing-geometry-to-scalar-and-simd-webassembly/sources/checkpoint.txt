@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-motion.local.ts -> ttmp/2026/12/28/CTK-GRAPHICS-WASM--compile-drawing-geometry-to-scalar-and-simd-webassembly/gate/76-motion.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint main for compiler-toolkit on tree 5f74146fa3805751 (HEAD 64592d8 + changes): 6 demands, 6 items before listing
+  required    typecheck/apps/circuit              x64
+  required    typecheck/apps/js                   x64
+  required    task/drawing                        x64
+  required    task/drawing                        arm64
+  required    task/points                         x64
+  required    task/points                         arm64
+  --suites leaves out test/apps/circuit, test/apps/js: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 5f74146fa3805751 in 11.5 s
+bling: copied tree 5f74146fa3805751 in 11.4 s
+submitted r12572: checkpoint main: 6 items, expected under a minute (measured, and configured for 2 of 6 demands not measured yet)
+PASS  checkpoint main (r12572) on tree 5f74146fa3805751 after 0:02: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites task/drawing,task/points,typecheck/apps/js,typecheck/apps/circuit: part of checkpoint's plan
+pass  typecheck/apps/circuit @x64          uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  task/drawing @x64                    uu        checks-off 4
+pass  task/drawing @arm64                  bling     checks-off 4
+pass  task/points @x64                     uu        checks-off 8
+pass  task/points @arm64                   bling     checks-off 8
+PASSED

@@ -382,39 +382,80 @@ function emitLevels(
   };
 }
 
-/**
- * One stereo sample for an enclosing DSP loop. State and output are
- * byte addresses, each holding one f64x2 per declared element.
- * Shared inputs are f64 arguments followed by f64x2 knobs. The caller
- * initializes the state before the first call and owns the memory.
- */
-export function lowerSample(k: Kernel) {
+export interface SampleOptions {
+  /** Semantic lane identity for the enclosing loop. */
+  axis?: string;
+  /** Names whose values may differ between copies at every step. */
+  perInstance?: ReadonlySet<string>;
+  shape?: 'f64' | 'f64x2';
+  optimizeMid?: boolean;
+}
+
+export interface SampleInput {
+  readonly key: string;
+  readonly index: number;
+  readonly mode: 'shared' | 'perInstance';
+  readonly type: 'f64' | 'v128';
+}
+
+/** The ordinary arguments keep their source slots even after folding. */
+export function sampleBinding(k: Kernel, o: SampleOptions = {}) {
   const { shape } = k;
   if (shape.kind !== 'time' || shape.guess.length)
     throw Error('sample requires a time kernel without a solver');
+  for (const key of o.perInstance ?? [])
+    if (!shape.inputs.includes(key)) throw Error('unknown sample input ' + key);
+  const lane = o.shape ?? 'f64x2';
+  const element = lane === 'f64' ? 'f64' : 'v128';
+  const inputs = shape.inputs.map((key, index): SampleInput => {
+    const distinct = o.perInstance?.has(key);
+    return {
+      key, index, type: distinct ? element : 'f64',
+      mode: distinct ? 'perInstance' : 'shared',
+    };
+  });
+  return {
+    axis: o.axis ?? 'channel', shape: lane, inputs,
+    knobs: shape.knobs.map(q => q.key),
+    states: shape.state.length, stateNames: [...shape.stateNames],
+    outputs: shape.outputs.length, outputNames: [...shape.outputs],
+  };
+}
+
+/**
+ * One scalar or paired sample for an enclosing Wasm loop. The caller
+ * supplies disjoint state and output ranges, one element per field.
+ */
+export function lowerSample(k: Kernel, o: SampleOptions = {}) {
+  const binding = sampleBinding(k, o);
+  const { inputs, knobs } = binding;
+  const slots = new Map(inputs.map(s => [s.key, s]));
+  const pair = binding.shape === 'f64x2';
+  const stride = pair ? 16 : 8;
   const m = mid.program({
     mems: [{ limits: { min: 1, max: 1 } }],
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
   });
   const h = m.declare('sample', [
-    'i32', 'i32', ...shape.inputs.map(() => 'f64' as const),
-    ...shape.knobs.map(() => 'v128' as const),
+    'i32', 'i32', ...inputs.map(s => s.type),
+    ...knobs.map(() => pair ? 'v128' as const : 'f64' as const),
   ], []);
   m.define(h, (b: M, state: M, output: M, ...args: M[]) => {
-    const A = simd(b, 'f64x2');
+    const A = pair ? simd(b, 'f64x2') : scalar(b);
     const low = new Map<V, M>();
     const level = emitLevels(plan(k), A, low, (v) => {
       switch (v.kind) {
         case 'state':
-          return A.load(state, 16 * v.attrs.index);
-        case 'input':
-          return b['v128.splat'](
-            args[shape.inputs.indexOf(v.attrs.key)],
-            { shape: 'f64x2' }
-          );
+          return A.load(state, stride * v.attrs.index);
+        case 'input': {
+          const slot = slots.get(v.attrs.key)!;
+          const arg = args[slot.index];
+          return pair && slot.mode === 'shared'
+            ? b['v128.splat'](arg, { shape: 'f64x2' })
+            : arg;
+        }
         case 'knob':
-          return args[shape.inputs.length +
-            shape.knobs.findIndex((q) => q.key === v.attrs.key)];
+          return args[inputs.length + knobs.indexOf(v.attrs.key)];
         default:
           throw Error('unsupported sample leaf ' + v.kind);
       }
@@ -423,22 +464,22 @@ export function lowerSample(k: Kernel) {
     level(1);
     // Resolve every read before writing any next-state value.
     const r = rootsOf(k);
-    r.out.forEach((v, j) => A.store(output, low.get(v), 16 * j));
-    r.state.forEach((v, j) => A.store(state, low.get(v), 16 * j));
+    r.out.forEach((v, j) => A.store(output, low.get(v), stride * j));
+    r.state.forEach((v, j) => A.store(state, low.get(v), stride * j));
     new MidControl(b).ret();
   });
   m.exportFunction('sample', h);
   const program = m.finish();
   program.ir.apply(tk.std.verifySSA);
   program.ir.apply(verifyMid);
-  mid.standard.run(program.ir, {});
+  if (o.optimizeMid !== false) mid.standard.run(program.ir, {});
   program.ir.apply(verifyMid);
   const fn = program.ir.fn('sample');
   const origins = (fn.values() as V[]).flatMap((v) => {
     const src = ORIGINS.get(v);
     return src ? [{ ref: v.ref, op: v.kind, origins: src }] : [];
   });
-  return { wasm: wasmBinary(program), midText: String(fn), origins };
+  return { wasm: wasmBinary(program), midText: String(fn), origins, binding };
 }
 
 function emit(

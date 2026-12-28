@@ -264,9 +264,9 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 ## Embedding a sample in a larger Wasm loop
 
 A caller that owns frame order and linear memory can lower just the
-arithmetic for one stereo sample. Each input supplies one value to
+arithmetic for one sample. By default each input supplies one value to
 both channels. Each control supplies a pair of values. A function
-without controls can also be called directly from JavaScript.
+with only scalar arguments can also be called directly from JavaScript.
 
 ```js
 import { compiler, lowerSample } from '@go-go-golems/ctk-circuit';
@@ -280,14 +280,44 @@ console.log(midText);
 ```
 
 The generated function has two i32 byte offsets for state and output,
-followed by one f64 argument per input and one v128 per knob in shape
-order. A Wasm caller can bind the two lanes of a knob independently.
+followed by ordinary inputs and then knobs in declaration order.
+The default signature has one f64 per input and one v128 per knob. A Wasm caller can bind the two lanes of a knob independently.
 Allocate separate ranges for state and output with 16 bytes per
 element. Initialize the state lanes before starting a new signal.
 The function reads the current state and writes outputs and next
 state, one f64x2 per element. There is no return value. Inline or
 link this function in a module with enough space for the caller's
 layout. The method accepts time kernels without solver iterations.
+
+### Binding two independent inputs
+
+A pair of voices can use different step increments at every sample.
+A Wasm caller must supply a v128 for each name in `perInstance`.
+Keep inputs in source order, including unused arguments. The axis
+records what a lane means to the enclosing loop.
+
+```js
+import { sampleBinding } from '@go-go-golems/ctk-circuit';
+const kernel = g.get('opt').kernel;
+const voices = {axis: 'voice', perInstance: new Set(['x'])};
+const layout = sampleBinding(kernel, voices); // no Wasm emission
+console.log(layout.inputs[0]); // x, slot 0, v128, perInstance
+const pair = lowerSample(kernel, voices);
+const single = lowerSample(kernel, {...voices, shape: 'f64'});
+console.log(pair.binding.stateNames, single.binding.shape);
+```
+
+With `shape: 'f64'` one call advances one instance. All ordinary
+arguments and knobs use f64, and state and output fields take eight
+bytes each. With `shape: 'f64x2'` (the default), every state, output
+and knob holds a pair. The binding snapshots the ordered inputs,
+knobs, state and output names. Check them and the actual function
+signature before linking. WebAssembly cannot tell voices from channels.
+The caller in [sample.test.ts](test/sample.test.ts) imports the actual
+function and loads two independent numbers from staging memory.
+
+Use `optimizeMid: false` to omit the optional Mid pipeline on this
+path. Both paths verify the IR and use the same Wasm emitter.
 
 A kernel can expose the sign of a zero through its output. Set
 `strictZero` on a JavaScript source to omit the two CK sign rewrites

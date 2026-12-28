@@ -113,7 +113,7 @@ export function compiler(source: Source, block = 1024) {
     summary: 'Two settings of a circuit side by side.',
   });
   stages.get('points').output('WebAssembly, 2 points').doc({
-    summary: 'Two frequencies side by side.',
+    summary: 'Two independent points side by side. Pad the last pair.',
   });
   stages.get('simd32').output('WebAssembly, 4 copies').doc({
     summary: 'Four 32-bit lanes, for plane kernels.',

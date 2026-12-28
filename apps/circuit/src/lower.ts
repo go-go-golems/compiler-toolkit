@@ -301,6 +301,8 @@ export function layoutFor(k: Kernel, o: LowerOptions = {}): Layout {
 }
 
 export function lower(k: Kernel, o: LowerOptions = {}): Lowered {
+  if (o.pack === "points" && (k.shape.state.length || k.shape.guess.length))
+    throw Error("point packing requires independent samples");
   const t0 = performance.now();
   const L = layoutFor(k, o);
   const p = plan(k);
@@ -518,7 +520,7 @@ function emit(
       case 'guess':
         return guess[v.attrs.index];
       case 'input':
-        return A.loadAll(
+        return (L.pack === 'points' ? A.load : A.loadAll)(
           at,
           L.in[shape.inputs.indexOf(v.attrs.key)]
         );

@@ -257,3 +257,30 @@ test('schedule includes suffix cost, ownership and ordered effects', () => {
     g.set('trial', { ...trial, axis: 'time' });
   }
 });
+
+test('point batches load distinct samples and broadcast only knobs', () => {
+  const g = compiler({ strictZero: true, js: `
+    let dy = 0; // @knob -4096 .. 4096
+    function tick(x, y) {
+      "use kernel";
+      return [x, y + dy];
+    }` }, 4);
+  for (const name of ['wasm', 'points'] as const) {
+    const { wasm, layout } = g.get(name);
+    const { memory, run } = new WebAssembly.Instance(
+      new WebAssembly.Module(new Uint8Array(wasm))
+    ).exports;
+    assert(memory instanceof WebAssembly.Memory);
+    assert(typeof run === 'function');
+    const a = new Float64Array(memory.buffer);
+    a[layout.knobs / 8] = 6.5;
+    a.set([1, 2, -0, 0], layout.in[0] / 8);
+    a.set([3, 4, 5, 0], layout.in[1] / 8);
+    run(4);
+    const read = (i: number) => [...a.subarray(
+      layout.out[i] / 8, layout.out[i] / 8 + 3
+    )];
+    assert.deepEqual(read(0), [1, 2, -0]);
+    assert.deepEqual(read(1), [9.5, 10.5, 11.5]);
+  }
+});

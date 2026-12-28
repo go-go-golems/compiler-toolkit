@@ -1,0 +1,149 @@
+advance let phase=0; function tick(step) {"use kernel"; phase += step; return phase;}
+CK before fn k_tick() {
+  entry:
+    %0 = state 0
+    %1 = input step
+    %2 = add %0, %1
+    %3 = true
+    out %2, %2
+}
+CK after fn k_tick() {
+  entry:
+    %0 = state 0
+    %1 = input step
+    %2 = add %0, %1
+    out %2, %2
+}
+values 4 3 { dce: 1 }
+Mid fn sample(%0, %1, %2) {
+  entry:
+    %3 = v128.load %0, align=8
+    %4 = f64x2.splat %2
+    %5 = f64x2.add %3, %4
+    v128.store %1, %5, align=8
+    v128.store %0, %5, align=8
+    ret
+}
+origins [{"ref":"%5","op":"v128.binop","origins":[{"line":1,"column":49,"endLine":1,"endColumn":62,"calls":["tick@1:14"]}]}]
+Wasm imports [] instructions 11
+55 local.get 1
+57 local.get 0
+59 v128.load
+63 local.get 2
+65 f64x2.splat
+67 f64x2.add
+70 local.tee 3
+72 v128.store
+76 local.get 0
+78 local.get 3
+80 v128.store
+state [ 2, 12 ] result [ 2, 12 ]
+state [ 4, 14 ] result [ 4, 14 ]
+twice function square(x) {"use kernel"; return x*x;} function tick(x) {"use kernel"; return square(x)+square(x);}
+CK before fn k_tick() {
+  entry:
+    %0 = input x
+    %1 = mul %0, %0
+    %2 = true
+    %3 = mul %0, %0
+    %4 = true
+    %5 = add %1, %3
+    %6 = true
+    out %5
+}
+CK after fn k_tick() {
+  entry:
+    %0 = input x
+    %1 = mul %0, %0
+    %5 = add %1, %1
+    out %5
+}
+values 7 3 { cse: 3, dce: 1 }
+Mid fn sample(%0, %1, %2) {
+  entry:
+    %3 = f64x2.splat %2
+    %4 = f64x2.mul %3, %3
+    %5 = f64x2.add %4, %4
+    v128.store %1, %5, align=8
+    ret
+}
+origins [{"ref":"%4","op":"v128.binop","origins":[{"line":1,"column":42,"endLine":1,"endColumn":45,"calls":["tick@1:48","square@1:87"]},{"line":1,"column":42,"endLine":1,"endColumn":45,"calls":["tick@1:48","square@1:97"]}]},{"ref":"%5","op":"v128.binop","origins":[{"line":1,"column":87,"endLine":1,"endColumn":106,"calls":["tick@1:48"]}]}]
+Wasm imports [] instructions 10
+result [ 18, 18 ]
+sine function tick(x) {"use kernel"; return Math.sin(x);}
+CK before fn k_tick() {
+  entry:
+    %0 = input x
+    %1 = sin %0
+    %2 = true
+    out %1
+}
+CK after fn k_tick() {
+  entry:
+    %0 = input x
+    %1 = sin %0
+    out %1
+}
+values 3 2 { dce: 1 }
+Mid fn sample(%0, %1, %2) {
+  entry:
+    %3 = f64x2.splat %2
+    %4 = v128.const i32x4 0x6dc9c883 0x3fd45f30 0x6dc9c883 0x3fd45f30
+    %5 = f64x2.mul %3, %4
+    %6 = f64x2.nearest %5
+    %7 = v128.const i32x4 0x54000000 0x400921fb 0x54000000 0x400921fb
+    %8 = f64x2.mul %6, %7
+    %9 = f64x2.sub %3, %8
+    %10 = v128.const i32x4 0x10000000 0x3e210b46 0x10000000 0x3e210b46
+    %11 = f64x2.mul %6, %10
+    %12 = f64x2.sub %9, %11
+    %13 = f64x2.mul %12, %12
+    %14 = v128.const i32x4 0x46814157 0xbc62f49b 0x46814157 0xbc62f49b
+    %15 = f64x2.mul %14, %13
+    %16 = v128.const i32x4 0x7030ad4a 0x3ce952c7 0x7030ad4a 0x3ce952c7
+    %17 = f64x2.add %15, %16
+    %18 = f64x2.mul %17, %13
+    %19 = v128.const i32x4 0xe733b81f 0xbd6ae7f3 0xe733b81f 0xbd6ae7f3
+    %20 = f64x2.add %18, %19
+    %21 = f64x2.mul %20, %13
+    %22 = v128.const i32x4 0x13a86d09 0x3de61246 0x13a86d09 0x3de61246
+    %23 = f64x2.add %21, %22
+    %24 = f64x2.mul %23, %13
+    %25 = v128.const i32x4 0x67f544e4 0xbe5ae645 0x67f544e4 0xbe5ae645
+    %26 = f64x2.add %24, %25
+    %27 = f64x2.mul %26, %13
+    %28 = v128.const i32x4 0xa556c734 0x3ec71de3 0xa556c734 0x3ec71de3
+    %29 = f64x2.add %27, %28
+    %30 = f64x2.mul %29, %13
+    %31 = v128.const i32x4 0x1a01a01a 0xbf2a01a0 0x1a01a01a 0xbf2a01a0
+    %32 = f64x2.add %30, %31
+    %33 = f64x2.mul %32, %13
+    %34 = v128.const i32x4 0x11111111 0x3f811111 0x11111111 0x3f811111
+    %35 = f64x2.add %33, %34
+    %36 = f64x2.mul %35, %13
+    %37 = v128.const i32x4 0x55555555 0xbfc55555 0x55555555 0xbfc55555
+    %38 = f64x2.add %36, %37
+    %39 = f64x2.mul %38, %13
+    %40 = v128.const i32x4 0x00000000 0x3ff00000 0x00000000 0x3ff00000
+    %41 = f64x2.add %39, %40
+    %42 = v128.const i32x4 0x00000000 0x40000000 0x00000000 0x40000000
+    %43 = v128.const i32x4 0x00000000 0x3fe00000 0x00000000 0x3fe00000
+    %44 = f64x2.mul %6, %43
+    %45 = f64x2.floor %44
+    %46 = f64x2.mul %42, %45
+    %47 = f64x2.sub %6, %46
+    %48 = f64x2.mul %12, %41
+    %51 = f64x2.mul %42, %47
+    %52 = f64x2.sub %40, %51
+    %53 = f64x2.mul %48, %52
+    v128.store %1, %53, align=8
+    ret
+}
+origins [{"ref":"%53","op":"v128.binop","origins":[{"line":1,"column":40,"endLine":1,"endColumn":51,"calls":["tick@1:1"]}]}]
+Wasm imports [] instructions 72
+x -0 CK 0 host -0 same false
+x 0 CK 0 host 0 same true
+x 0.5235987755982988 CK 0.49999999999999994 host 0.49999999999999994 same true
+x 1.5707963267948966 CK 0.9999999999999999 host 1 same false
+x 3.141592653589793 CK 1.1102230246251565e-16 host 1.2246467991473532e-16 same false
+x 6.283185307179586 CK -2.220446049250313e-16 host -2.4492935982947064e-16 same false

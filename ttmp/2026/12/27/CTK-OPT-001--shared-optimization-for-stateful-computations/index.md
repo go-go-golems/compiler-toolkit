@@ -26,3 +26,9 @@ This ticket is an architecture study. It establishes how to distinguish shared i
 - [Diary](log/01-diary.md), [tasks](tasks.md) and [changes](changelog.md)
 
 [Both design guides on GitHub](https://gist.github.com/wesen/4879194d7aed7a40b923f8ddf81eaaea) (unlisted).
+
+## Second edition
+
+- [Generated program probe](scripts/02-trace.mjs) and [decoded trace](sources/trace.txt)
+- Initial reviews by [developer](sources/01-ctk-r1-developer.txt), [engineer](sources/01-ctk-r1-engineer.txt) and [maintainer](sources/01-ctk-r1-maintainer.txt)
+- Follow-ups by [developer](sources/01-ctk-r2-developer.txt), [engineer](sources/01-ctk-r2-engineer.txt) and [maintainer](sources/01-ctk-r2-maintainer.txt)

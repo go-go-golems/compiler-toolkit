@@ -1,1 +1,13 @@
 Reader can write a loop but has no CTK background. Start with two advancing numbers and ask why they cannot already take different steps. Teach input, state and time before lanes, CK and Mid. Contrast a second drawing example. Finish by choosing where a proof belongs, declining an invalid transformation and tracing the decision without executing a build.
+
+Expanded edition, planned after reading the first guide.
+An intern who can follow the two state arrays still has to infer how to
+change generated code. Start by printing one real CK program, then connect
+its values to Mid, Wasm and memory. Contrast the two kinds of dependencies
+with a worked loop and branch. Teach legality using read/write sets, then
+show the schedule, byte layout and end of a pair. Use a second vertex
+example to test what belongs in the shared library. Introduce types and
+interfaces after the concrete reasoning. End with a proposed measurement,
+a negative control and failure triage. The reader should be able to start
+at lowerSample and identify the first incorrect representation without
+using a benchmark as evidence of correctness.

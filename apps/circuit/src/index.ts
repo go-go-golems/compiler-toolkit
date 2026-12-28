@@ -11,5 +11,6 @@ export * from './print.ts';
 export { fold } from './fold.ts';
 export * from './front.ts';
 export * from './compile.ts';
-export { CK, NAME, fmt } from './ir.ts';
+export type { Origin } from './ir.ts';
+export { CK, NAME, ORIGINS, fmt } from './ir.ts';
 export * as algebra from './algebra.ts';

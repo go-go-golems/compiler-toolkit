@@ -32,6 +32,7 @@ import type { Kernel } from './kernel.ts';
 import { rootsOf } from './kernel.ts';
 import type { Plan } from './levels.ts';
 import { plan } from './levels.ts';
+import { ORIGINS } from './ir.ts';
 import type { V } from './ir.ts';
 
 type M = any;
@@ -372,7 +373,12 @@ function emitLevels(
   };
   return (l: number) => {
     for (const v of p.values)
-      if (p.level.get(v) === l) low.set(v, one(v));
+      if (p.level.get(v) === l) {
+        const value = one(v);
+        low.set(v, value);
+        const src = ORIGINS.get(v);
+        if (src) ORIGINS.set(value, src);
+      }
   };
 }
 
@@ -427,10 +433,12 @@ export function lowerSample(k: Kernel) {
   program.ir.apply(verifyMid);
   mid.standard.run(program.ir, {});
   program.ir.apply(verifyMid);
-  return {
-    wasm: wasmBinary(program),
-    midText: String(program.ir.fn('sample')),
-  };
+  const fn = program.ir.fn('sample');
+  const origins = (fn.values() as V[]).flatMap((v) => {
+    const src = ORIGINS.get(v);
+    return src ? [{ ref: v.ref, op: v.kind, origins: src }] : [];
+  });
+  return { wasm: wasmBinary(program), midText: String(fn), origins };
 }
 
 function emit(

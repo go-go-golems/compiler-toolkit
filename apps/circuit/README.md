@@ -288,3 +288,22 @@ The function reads the current state and writes outputs and next
 state, one f64x2 per element. There is no return value. Inline or
 link this function in a module with enough space for the caller's
 layout. The method accepts time kernels without solver iterations.
+
+A kernel can expose the sign of a zero through its output. Set
+`strictZero` on a JavaScript source to omit the two CK sign rewrites
+that can reverse a zero. Both `-(x-y)` and `-x-y` must keep their own
+evaluation order when the inputs cancel. The default circuit
+optimization still assumes the sign of these zeros is unobservable.
+
+```js
+const js = 'function tick(x,y) {"use kernel"; return -(x-y);}';
+const g = compiler({ js, strictZero: true });
+const { origins, midText } = lowerSample(g.get('opt').kernel);
+console.log(origins, midText);
+```
+
+Each origin gives a one-based starting position, an exclusive end
+position and the path of calls that expanded the operation. Common
+subexpression elimination combines the origins of merged instructions.
+The serializable `origins` list uses the surviving Mid references.
+Inspect `ORIGINS.get(value)` to read a CK value's annotations directly.

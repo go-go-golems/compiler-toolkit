@@ -22,7 +22,7 @@
 // sample: levels.ts finds that out.
 
 import { parse } from 'acorn';
-import { NAME, evalOp, isBool } from './ir.ts';
+import { NAME, ORIGINS, evalOp, isBool } from './ir.ts';
 import type { V } from './ir.ts';
 import { buildKernel } from './kernel.ts';
 import type { Kernel, Knob, Shape } from './kernel.ts';
@@ -331,6 +331,7 @@ class Body {
   state: V[] = [];
   knobs = new Map<string, V>();
   depth = 0;
+  calls: readonly string[] = [];
   scopes: Map<string, Cell>[] = [];
   frame: Frame = { path: null, done: null, ret: null, called: null };
   built = 0;
@@ -354,7 +355,15 @@ class Body {
     if (++this.built > MAX)
       fail(n, `more than ${MAX} operations after unrolling`);
     const v = this.b[kind](...a);
-    if (n?.loc) this.lines.set(v, n.loc.start.line);
+    if (n?.loc) {
+      const { start, end } = n.loc;
+      this.lines.set(v, start.line);
+      ORIGINS.set(v, Object.freeze([Object.freeze({
+        line: start.line, column: start.column + 1,
+        endLine: end.line, endColumn: end.column + 1,
+        calls: this.calls,
+      })]));
+    }
     return v;
   }
   k(n: Node, x: number): V {
@@ -382,8 +391,14 @@ class Body {
       ),
     ];
     this.frame = { path: null, done: null, ret: null, called };
+    const before = this.calls;
+    const { line, column } = at.loc.start;
+    this.calls = Object.freeze([
+      ...before, `${f.id.name}@${line}:${column + 1}`,
+    ]);
     this.depth++;
     this.block(f.body.body);
+    this.calls = before;
     const ret = this.frame.ret;
     this.scopes = scopes;
     this.frame = frame;

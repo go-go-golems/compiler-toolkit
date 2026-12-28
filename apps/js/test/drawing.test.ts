@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawing } from '../src/drawing.ts';
+import { drawing, changes } from '../src/drawing.ts';
 import type { DrawingSite } from '../src/drawing.ts';
 
 // Same catalog contract as F12, small enough to see each effect and count
@@ -75,4 +75,25 @@ test('drawing retains effects, cold branches, signed zero and shadowing', () => 
     level = e;
     last = points;
   }
+});
+
+test('drawing distinguishes call arguments, captured levels and update scopes', () => {
+  const renamed = source.replace('const y = e * 13', 'const dy = e * 2')
+    .replace('b+y','b+dy').replace('p.s([[0,p.lv(t)]]);', `
+      const draw = value => p.s([[0, value]]);
+      draw(p.lv(t));
+    `);
+  const site = drawing(renamed).get('sites');
+  assert.equal(site[0].reuse, 'level');
+  assert.ok(site[3].geometry.includes('delayedLevel'));
+  assert.deepEqual(changes(site[0]), {
+    static: false,
+    edit: ['palette','still','stroke','tolerance'],
+    frame: ['level','now'],
+    instance: ['placement','scale'],
+    vertex: ['sampleIndex'],
+    iteration: [],
+    opaque: [],
+  });
+  assert.equal(renamed.slice(...site[0].span), 'p.l(D(ln(247,34,247,86)),1.2)');
 });

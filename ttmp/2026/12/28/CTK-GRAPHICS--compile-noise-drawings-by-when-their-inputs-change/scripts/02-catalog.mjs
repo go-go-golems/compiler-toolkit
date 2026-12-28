@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {drawing} from "../../../../../../apps/js/src/drawing.ts";
+import {drawing,changes} from "../../../../../../apps/js/src/drawing.ts";
 
 const kit = resolve(process.argv[2], "book/kern/devloop");
 const source = readFileSync(kit + "/host/noise-figures.js", "utf8");
@@ -14,7 +14,7 @@ assert.equal(compiler.runs("plan"), 0);
 const sites = compiler.get("sites");
 assert.equal(compiler.runs("javascript"), 0);
 assert.equal(new Set(sites.map(s => s.id)).size, sites.length);
-output("sites.jsonl", sites.map(s => JSON.stringify(s) + "\n").join(""));
+output("sites.jsonl", sites.map(s => JSON.stringify({...s,inputs:changes(s)}) + "\n").join(""));
 console.log("sites", sites.length);
 for (const mode of ["static", "level", "none"])
   console.log(mode, sites.filter(s => s.reuse === mode).length);

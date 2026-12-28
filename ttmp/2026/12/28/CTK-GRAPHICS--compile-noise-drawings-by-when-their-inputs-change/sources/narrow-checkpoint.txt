@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-drawing.local.ts -> ttmp/2026/12/28/CTK-GRAPHICS--compile-noise-drawings-by-when-their-inputs-change/gate/75-drawing.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint main for compiler-toolkit on tree 6ec4a0be6e1def58 (HEAD f29c8bf + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/js                   x64
+  required    task/drawing                        x64
+  required    task/drawing                        arm64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 6ec4a0be6e1def58 in 37.1 s
+bling: copied tree 6ec4a0be6e1def58 in 38.7 s
+submitted r12571: checkpoint main: 3 items
+PASS  checkpoint main (r12571) on tree 6ec4a0be6e1def58 after 0:00: 3 items, 0 run, 0 shared, 3 already proven
+  narrowed to --suites task/drawing,typecheck/apps/js: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config e14cacef6884; this checkout is tree eedaed83435f3f02)
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  task/drawing @x64                    uu        checks-off 3
+pass  task/drawing @arm64                  bling     checks-off 3

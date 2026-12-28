@@ -1,0 +1,10 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-drawing.local.ts -> ttmp/2026/12/28/CTK-GRAPHICS--compile-noise-drawings-by-when-their-inputs-change/gate/75-drawing.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 5b127fac7770 against 1b77b38: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/js; outside the workspaces .gated-prepare.lock, apps/Untitled, os/IDEAS.md
+  request 1: test worktree: 3 demands, 3 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  ac74a6a3bd7e1c02?
+    why: CTK-GRAPHICS source-site and invalidation tests (g.join in 75-drawing.local.ts)
+    required    task/drawing                            x64        1 item        0 s on 1  bbde7ec7e9d36e2b?
+    required    task/drawing                            arm64      1 item        0 s on 1  0744d7a7166eaab4?
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also

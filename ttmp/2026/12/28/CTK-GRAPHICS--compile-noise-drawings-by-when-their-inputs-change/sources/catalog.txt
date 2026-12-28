@@ -3,7 +3,7 @@ sites 248
 static 11
 level 2
 none 235
-source bytes 52198 emitted bytes 55841
+source bytes 52198 emitted bytes 52709
 { count: 28, poses: 10, effects: 12347, canvas: 305457 }
 threshold [ [ 0.03, 10 ], [ 0.030000000000000002, 16 ] ]
 Matched all six scene programs, 3106 Canvas operations.

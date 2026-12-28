@@ -1,0 +1,16 @@
+
+> @go-go-golems/ctk-js@0.1.0 check
+> tsc -p tsconfig.json
+
+✔ drawing stages describe sites without executing author code (16.602286ms)
+✔ drawing retains effects, cold branches, signed zero and shadowing (2.271502ms)
+✔ drawing distinguishes call arguments, captured levels and update scopes (2.12393ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 184.162083
+PASSED

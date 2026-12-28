@@ -15,6 +15,7 @@ export interface DrawingSite {
   line: number;
   column: number;
   method: string;
+  span: [number, number];
   args: string[];
   guards: string[];
   pen: string[];
@@ -120,41 +121,44 @@ function plan(source: string): Plan {
 
     // Only share the catalog's literal ln samplers and translations of
     // those samples. Resolve both the helper and the captured offset.
-    function reuse(shape: Node, owner: Variable['scope']): DrawingSite['reuse'] {
-      const line = (n: Node) => n?.type === 'CallExpression' &&
+    function line(n: Node) {
+      return n?.type === 'CallExpression' &&
         refs.get(n.callee) === outer.vars.get('ln') && outer.vars.has('ln') &&
         n.arguments.length === 4 && n.arguments.every((a: Node) =>
           a.type === 'Literal' && typeof a.value === 'number');
-      if (line(shape)) return 'static';
-      // Require a direct call in the same scope as the definition so the
-      // key expression cannot refer to a shadowed binding at the use site.
+    }
+    function translation(shape: Node, owner: Variable['scope']): string | undefined {
+      // A direct call in the same scope as the definition lets us refer
+      // to the offset without introducing a new shadowed reference.
       if (owner !== scope || shape?.type !== 'CallExpression' ||
-          shape.arguments.length !== 1 || !line(shape.arguments[0])) return 'none';
+          shape.arguments.length !== 1 || !line(shape.arguments[0])) return;
       const d = refs.get(shape.callee);
       const mapper = d && init.get(d);
-      const y = scope.vars.get('y'), offset = y && init.get(y);
       if (d?.kind !== 'const' || d.scope !== scope || !mapper ||
           mapper.type !== 'ArrowFunctionExpression' || mapper.async ||
-          y?.kind !== 'const' || offset?.type !== 'BinaryExpression' ||
-          offset.operator !== '*' || offset.right.value !== 13 ||
-          refs.get(offset.left)?.param !== 1 || refs.get(offset.left)?.assigned ||
-          scopeOf.get(mapper)?.parent !== scope) return 'none';
+          scopeOf.get(mapper)?.parent !== scope) return;
       // c => c.map(([a,b]) => [a,b+y]). Keep arbitrary expressions opaque.
       const map = mapper.body;
       if (map.type !== 'CallExpression' || map.callee.computed ||
           map.callee.property?.name !== 'map' || map.arguments.length !== 1 ||
-          mapper.params.length !== 1 || refs.get(map.callee.object)?.param !== 0 ||
-          refs.get(map.callee.object)?.scope.node !== mapper) return 'none';
+          mapper.params.length !== 1 || mapper.params[0].type !== 'Identifier' ||
+          refs.get(map.callee.object)?.param !== 0 ||
+          refs.get(map.callee.object)?.scope.node !== mapper) return;
       const cb = map.arguments[0], pair = cb.params?.[0];
       if (cb.type !== 'ArrowFunctionExpression' || cb.async || cb.params.length !== 1 ||
           pair.type !== 'ArrayPattern' || pair.elements.length !== 2 ||
-          cb.body.type !== 'ArrayExpression' || cb.body.elements.length !== 2) return 'none';
+          !pair.elements.every((p: Node) => p?.type === 'Identifier') ||
+          cb.body.type !== 'ArrayExpression' || cb.body.elements.length !== 2) return;
       const [x, sum] = cb.body.elements;
       const vars = scopeOf.get(cb)!.vars;
-      return x && sum?.operator === '+' && refs.get(sum.right) === y &&
-        pair.elements.every((p: Node) => p?.type === 'Identifier') &&
-        refs.get(x) === vars.get(pair.elements[0].name) &&
-        refs.get(sum.left) === vars.get(pair.elements[1].name) ? 'level' : 'none';
+      if (sum?.operator !== '+' || refs.get(x) !== vars.get(pair.elements[0].name) ||
+          refs.get(sum.left) !== vars.get(pair.elements[1].name)) return;
+      const delta = refs.get(sum.right), offset = delta && init.get(delta);
+      if (delta?.kind !== 'const' || delta.scope !== scope ||
+          offset?.type !== 'BinaryExpression' || offset.operator !== '*' ||
+          typeof offset.right.value !== 'number' ||
+          refs.get(offset.left)?.param !== 1 || refs.get(offset.left)?.assigned) return;
+      return delta.name;
     }
 
     function record(n: Node, guards: Node[], owner: Variable['scope']) {
@@ -166,12 +170,14 @@ function plan(source: string): Plan {
       const points = method === 'd' ? a.slice(0, 3) : a.slice(0, 1);
       const width = method === 's' ? a[2] : method === 'l' ? a[1] : null;
       const ink = method === 's' ? [a[1], a[3]] : [a[method === 'l' ? 2 : 3]];
-      const mode = pen && method !== 'd' ? reuse(a[0], owner) : 'none';
+      const shape = pen && method !== 'd' ? a[0] : undefined;
+      const key = translation(shape, owner);
+      const mode = key ? 'level' : line(shape) ? 'static' : 'none';
       const index = sites.length;
       sites.push({
         id: group + '/' + name + '/' + ordinal++,
         line: n.loc.start.line, column: n.loc.start.column + 1, method,
-        args: a.map(text), guards: guards.map(text),
+        span: [n.start, n.end], args: a.map(text), guards: guards.map(text),
         pen: pen ? ['placement', 'scale', ...(method === 'd' ? [] :
           ['level', 'now', 'still', 'stroke', 'tolerance'])] : ['opaque'],
         geometry: pen ? inputs([...(mode === 'none' ? points : []),
@@ -180,14 +186,10 @@ function plan(source: string): Plan {
         control: inputs(guards, ...(scene || owner.fn !== scope.fn ? ['opaque'] : [])),
         reuse: mode,
       });
-      // Replace only the property access. JS still supplies the receiver,
-      // evaluates each argument in place and skips inactive branches.
-      edits.push({ start: object.end, end: property.end, text: '[$ops[' + index + ']]' });
+      // The receiver and every effect remain at their original source site.
       if (mode !== 'none') {
-        const shape = a[0];
-        const key = mode === 'static' ? 'null' : 'y';
         edits.push({ start: shape.start, end: shape.end,
-          text: '$reuse(' + index + ',' + key + ',()=>(' + text(shape) + '))' });
+          text: '$reuse(' + index + ',' + (key ?? 'null') + ',()=>(' + text(shape) + '))' });
       }
     }
     function walk(n: Node, guards: Node[], owner = scope) {
@@ -208,9 +210,9 @@ function plan(source: string): Plan {
       for (const p of decl.init.properties) program(decl.id.name, p.key.name, p.value);
     }
   }
+  if (!edits.length) return { sites, edits };
   const at = wrapper.body.body[0].directive ? wrapper.body.body[0].end : wrapper.body.start + 1;
   edits.push({ start: at, end: at, text: `
-  const $ops = ${JSON.stringify(sites.map(s => s.method))};
   const $cache = [];
   function $reuse(i, key, build) {
     const last = $cache[i];
@@ -230,6 +232,22 @@ function emit(source: string, edits: Edit[]) {
     last = e.end;
   }
   return js + source.slice(last);
+}
+
+// Keep the full names. Two instance inputs that happen to agree in one
+// frame can change independently. Unclassified inputs stay on the CPU.
+export function changes(site: DrawingSite) {
+  const names = new Set([...site.geometry, ...site.control, ...site.paint, ...site.pen]);
+  const take = (...keys: string[]) => keys.filter(key => names.delete(key));
+  return {
+    static: site.reuse === 'static',
+    edit: take('palette', 'still', 'stroke', 'tolerance'),
+    frame: take('level', 'time', 'now', 'delayedLevel', 'vib'),
+    instance: take('placement', 'scale', 'gap'),
+    vertex: site.pen.includes('placement') && site.method !== 'd' ? ['sampleIndex'] : [],
+    iteration: take('iteration'),
+    opaque: [...names].sort(),
+  };
 }
 
 export function drawing(source: string) {

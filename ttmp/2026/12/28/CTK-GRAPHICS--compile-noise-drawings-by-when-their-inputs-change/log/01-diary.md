@@ -212,3 +212,96 @@ revision and invocation are in Step 1 and the script header.
 The two Clunk translation sites and eleven static lines are candidates.
 These counts do not measure frame time. The generated catalog grew
 from 52,198 to 55,841 bytes in the first version.
+
+## Step 3: Reduce the generated source and check both host architectures
+
+The initial backend put a method selector at every site. The real pen
+already dispatches methods directly. I removed that extra table and
+limited source edits to sites with a reusable geometry argument.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Leave a small, measurable frontend that
+the hardware and Wasm teams can independently exercise.
+
+**Inferred user intent:** Preserve existing drawing semantics without
+committing to an execution target prematurely.
+
+**Commit (code):** f29c8bf, first complete catalog comparison.
+
+### What I did
+
+Added source spans and classified edit, frame, instance, per-sample
+and loop inputs separately. Generalized the translation proof to use
+the captured variable's resolved identity and a literal scale. Added a
+renamed-offset test, a nested helper and the existing palette fixture.
+Ran the focused three tests and type-check, then repeated the catalog
+script. All passed. See sources/focused.txt and sources/catalog.txt.
+
+### Why
+
+Each follow-up backend needs one source identity even when a loop
+produces many effects. A loop iteration need not represent a vertex.
+Dust emits a disc per iteration. The pen's indexed displacement uses
+a sample position within a path. I recorded both independently.
+
+### What worked
+
+The final emitted source used 52,709 bytes versus 55,841 in the
+first implementation and 52,198 for the trusted source. Site 5 in
+HEADS/clunk has source interval [11367,11400), level-dependent local
+points, palette-dependent paint and per-instance placement.
+Running the same half-level Clunk twice reused the very same array.
+
+Remote test r12567 passed three demands. Checkpoint r12571 reused all
+three proofs. They were narrowed to task/drawing and typecheck/apps/js
+using ticket-local gate/75-drawing.ts. The drawing tests ran on x64
+and ARM64, type-check on x64. Config e14cacef6884. See sources/narrow-*
+for commands' plans and verdicts.
+
+### What didn't work
+
+The original package request selected unrelated JavaScript pipeline
+tests, including Test262, for a module none of them imports. The
+narrow run intentionally excluded the full package, ladder, corpus and
+language suites. No full gate is claimed. The gate also warned that
+its server code revision differed from this checkout.
+
+### What I learned
+
+Direct source edits reduce generated source size by 3,132 bytes here.
+This is a size measurement, not a browser speed measurement.
+
+### What was tricky to build
+
+The list of effects is not an execution trace. Exposing exact source
+ranges lets each consumer resolve a site without conflating location
+with the number of dynamic visits.
+
+### What warrants a second pair of eyes
+
+Keep the opaque label whenever helper analysis is incomplete. The
+specialization proves the local line only. Its pen and palette may vary.
+
+### What should be done in the future
+
+Measure the candidate in the downstream rendering ticket, including
+pacing and onset. Leave the F12 generator in place until then.
+
+### Code review instructions
+
+Use the index example. Inspect apps/js/src/drawing.ts translation,
+record and emit. Check the adjacent-level count in the saved result.
+
+### Technical details
+
+To repeat the targeted request, npm run -s gate -- link the ticket's
+gate directory. Use npm run -s gate -- test --base 1b77b38 --suites
+task/drawing,typecheck/apps/js and substitute checkpoint after a pass.
+Remove the local link after the run.
+
+The first cleanup command, npm run -s gate -- unlink 75-drawing,
+reported "gate: no .local link 75-drawing in .gate.d/ (75-drawing.local.ts)".
+Giving the full 75-drawing.local.ts basename removed this ticket's link.

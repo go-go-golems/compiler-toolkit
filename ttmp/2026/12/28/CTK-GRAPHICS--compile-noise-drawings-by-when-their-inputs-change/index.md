@@ -1,7 +1,7 @@
 ---
 Title: Compile Noise drawings by when their inputs change
 Ticket: CTK-GRAPHICS
-Status: active
+Status: complete
 Topics:
     - js
     - frontend
@@ -17,7 +17,7 @@ RelatedFiles:
       Note: Real F12 differential harness
 ExternalSources: []
 Summary: Capture the trusted Noise catalog once. Preserve ordered drawing semantics, then classify computations by which inputs invalidate them. Keep the existing Canvas rendering as the reference for appearance. Separate a drawing representation from numerical kernels where that enables different transformations.
-LastUpdated: 2026-12-28T11:19:45.567043934-05:00
+LastUpdated: 2026-12-28T11:41:30.16466216-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

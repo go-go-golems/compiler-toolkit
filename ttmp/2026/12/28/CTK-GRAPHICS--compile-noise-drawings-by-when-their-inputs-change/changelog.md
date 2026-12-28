@@ -15,3 +15,7 @@ Reviewed the shared Clunk fixture and narrowed the compiler contract after one D
 ## 2026-12-28
 
 Implemented the JS frontend and recorded the full Noise differential comparison. Targeted x64 and ARM64 tests and JS typecheck passed in checkpoint r12571.
+
+## 2026-12-28
+
+Completed drawing frontend at 637b964. Gate r12571 narrowed to drawing and JS typecheck. Hardware and renderer work stay in F12.

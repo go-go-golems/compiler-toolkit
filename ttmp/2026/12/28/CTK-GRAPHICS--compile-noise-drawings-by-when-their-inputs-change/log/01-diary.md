@@ -305,3 +305,37 @@ Remove the local link after the run.
 The first cleanup command, npm run -s gate -- unlink 75-drawing,
 reported "gate: no .local link 75-drawing in .gate.d/ (75-drawing.local.ts)".
 Giving the full 75-drawing.local.ts basename removed this ticket's link.
+
+## Step 4: Archive the handoff and prepare the vault report
+
+The drawing implementation and narrowed verification were committed
+at 637b964. The ticket was closed after docmgr doctor passed. The main
+session owns publication of the locally reviewed report.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Write a technical retrospective after closure.
+
+**Inferred user intent:** Leave the evidence readable for the next backend team.
+
+### Evidence and commits
+
+The report follows the exact .03 threshold pair, nine samples and
+the missed delayed dependency. I checked the counts against catalog.txt
+and the dependency records against sites.jsonl. The scoped source
+commits are f29c8bf and 637b964. No F12 source files changed in this
+worktree. I did not publish or push.
+
+### Noteworthy decisions or failures
+
+The report distinguishes the compiler's source size and operation
+comparisons from the unresolved cost of a live frame. See
+sources/report-review.md for the local reading pass.
+
+### Remaining requirements and next action
+
+Parent session reviews the rendered report and publishes it in
+go-go-parc. The implementation is available to the Wasm and GPU
+tickets via the paths in the index.

@@ -185,3 +185,30 @@ Use deterministic audio and pose replay together. Investigate thread creation fa
 ### Code review instructions
 
 Read F12-OS commit 198e5f5 then the generation 26 motiondispatch, motionfixed and motionrun logs. Run 02-build.mjs with the CTK path before the trial generator and hardware scripts. See F12-NOISE-RENDERER/sources/decisions.txt.
+
+## Step 4: Publish the three reviewed results
+
+The three tickets closed with the production renderer unchanged.
+The hardware checks and reader entry are in F12-OS 70f0800.
+CTK 8c16c7f records the compiler decision and cc1080b contains the
+generated driver call.
+
+### Prompt Context
+
+See the initial design review entry for the original request.
+
+### What worked
+
+One joint DeepSeek report review identified the different timing
+boundaries. I checked the packet packing deltas against motionfixed
+and the failed thread check against the Chromium source. The proposed
+correction to the duplicated shift was numerically wrong. The
+revision shows both sums. Each rendered HTML table passed the
+headless structure check and all vault links resolved locally.
+Published the three notes on go-go-parc main at d4554c4.
+
+### Remaining requirements and next action
+
+The F12 remains on generation 26. No candidate passed all gates.
+Revisit live comparisons only with synchronized audio, deterministic
+poses and a thread allocation trace.

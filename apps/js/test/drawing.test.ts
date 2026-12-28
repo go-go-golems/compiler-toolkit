@@ -97,3 +97,28 @@ test('drawing distinguishes call arguments, captured levels and update scopes', 
   });
   assert.equal(renamed.slice(...site[0].span), 'p.l(D(ln(247,34,247,86)),1.2)');
 });
+
+import { affine, choose, writeRows } from '../src/drawing-targets.ts';
+
+test('lowering keeps order, tracks the source offset and retires resources', () => {
+  const [site, guarded] = drawing(source).get('sites');
+  assert.deepEqual(site.lineSample, { ends: [247,34,247,86], dy: 13 });
+  const g = affine();
+  assert.equal(g.runs('kernel'), 0);
+  assert.match(g.get('vertex'), /rowX.x \* point.x/);
+  assert.equal(g.runs('kernel'), 0);
+  const out = new Float32Array(8);
+  writeRows(out, 0, [1,0,2,1,0,0]);
+  assert.deepEqual([...out], [1,2,0,0,0,1,0,0]);
+  assert.throws(() => writeRows(out, 1, []), /two rows/);
+  const id = {site: site.id, revision: 1, surface: 2, paint: 3, epoch: 4};
+  const us = { direct: 12, scalar: 9, paired: 7, resident: 5, upload: 15 };
+  assert.equal(choose(site,id,id,us).target, 'vertex');
+  for (const key of ['revision','surface','epoch','paint']) {
+    const old = {...id, [key]: 42};
+    assert.equal(choose(site,id,old,us).target, 'paired');
+    assert.equal(choose(site,id,old,us,'fixed').commands[0], 'upload');
+  }
+  assert.equal(choose(site,id,id,{direct: 5, resident: 5}).target, 'direct');
+  assert.equal(choose(guarded,id,id,us,'fixed').target, 'direct');
+});

@@ -1,0 +1,17 @@
+✔ one stereo sample reads both histories before committing (21.999915ms)
+✔ two helper calls retain both origins on one Mid product (3.500148ms)
+✔ strict sample signs at cancellation match the JavaScript source (5.541962ms)
+✔ per-instance inputs keep their position after a dead input (6.654206ms)
+✔ scalar sample uses one double per field and a scalar knob (4.524317ms)
+✔ schedule preserves point coordinates and rejects a carried edge (6.337506ms)
+✔ schedule includes suffix cost, ownership and ordered effects (2.621292ms)
+✔ point batches load distinct samples and broadcast only knobs (10.190454ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 333.146496
+PASSED

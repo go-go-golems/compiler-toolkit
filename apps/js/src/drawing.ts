@@ -22,6 +22,7 @@ export interface DrawingSite {
   geometry: string[];
   paint: string[];
   control: string[];
+  lineSample?: { ends: number[]; dy: number };
   reuse: 'static' | 'level' | 'none';
 }
 
@@ -127,7 +128,7 @@ function plan(source: string): Plan {
         n.arguments.length === 4 && n.arguments.every((a: Node) =>
           a.type === 'Literal' && typeof a.value === 'number');
     }
-    function translation(shape: Node, owner: Variable['scope']): string | undefined {
+    function translation(shape: Node, owner: Variable['scope']) {
       // A direct call in the same scope as the definition lets us refer
       // to the offset without introducing a new shadowed reference.
       if (owner !== scope || shape?.type !== 'CallExpression' ||
@@ -158,7 +159,7 @@ function plan(source: string): Plan {
           offset?.type !== 'BinaryExpression' || offset.operator !== '*' ||
           typeof offset.right.value !== 'number' ||
           refs.get(offset.left)?.param !== 1 || refs.get(offset.left)?.assigned) return;
-      return delta.name;
+      return { name: delta.name, dy: offset.right.value as number };
     }
 
     function record(n: Node, guards: Node[], owner: Variable['scope']) {
@@ -171,7 +172,8 @@ function plan(source: string): Plan {
       const width = method === 's' ? a[2] : method === 'l' ? a[1] : null;
       const ink = method === 's' ? [a[1], a[3]] : [a[method === 'l' ? 2 : 3]];
       const shape = pen && method !== 'd' ? a[0] : undefined;
-      const key = translation(shape, owner);
+      const shift = translation(shape, owner);
+      const key = shift?.name;
       const mode = key ? 'level' : line(shape) ? 'static' : 'none';
       const index = sites.length;
       sites.push({
@@ -184,6 +186,11 @@ function plan(source: string): Plan {
           ...(width ? [width] : [])], ...(mode === 'level' ? ['level'] : [])) : inputs(a, 'opaque'),
         paint: pen ? inputs(ink.filter(Boolean), 'palette') : ['opaque'],
         control: inputs(guards, ...(scene || owner.fn !== scope.fn ? ['opaque'] : [])),
+        ...(mode === 'none' ? {} : { lineSample: {
+          ends: (shift ? shape.arguments[0] : shape).arguments
+            .map((n: Node) => n.value),
+          dy: shift?.dy ?? 0,
+        } }),
         reuse: mode,
       });
       // The receiver and every effect remain at their original source site.

@@ -1,0 +1,65 @@
+integer compute bytes 224
+sites 248 13 {
+  id: 'HEADS/clunk/5',
+  line: 442,
+  column: 7,
+  method: 'l',
+  span: [ 11367, 11400 ],
+  args: [ 'D(ln(247, 34, 247, 86))', '1.2' ],
+  guards: [],
+  pen: [
+    'placement',
+    'scale',
+    'level',
+    'now',
+    'still',
+    'stroke',
+    'tolerance'
+  ],
+  geometry: [ 'level' ],
+  paint: [ 'palette' ],
+  control: [],
+  lineSample: { ends: [ 247, 34, 247, 86 ], dy: 13 },
+  reuse: 'level'
+}
+overlapping access to x
+wasm {
+  size: 8,
+  lanes: 1,
+  pack: 'copies',
+  block: 65536,
+  knobs: 0,
+  state: 48,
+  guess: 48,
+  in: [ 48, 524336 ],
+  out: [ 1048624, 1572912 ],
+  pages: 33
+} 200 [ 'a', 'b', 'c', 'd', 'tx', 'ty' ]
+points {
+  size: 8,
+  lanes: 2,
+  pack: 'points',
+  block: 65536,
+  knobs: 0,
+  state: 48,
+  guess: 48,
+  in: [ 48, 524336 ],
+  out: [ 1048624, 1572912 ],
+  pages: 33
+} 226 [ 'a', 'b', 'c', 'd', 'tx', 'ty' ]
+Clunk [
+  [ 247, 40.5 ],
+  [ 247, 47 ],
+  [ 247, 53.5 ],
+  [ 247, 60 ],
+  [ 247, 66.5 ],
+  [ 247, 73 ],
+  [ 247, 79.5 ],
+  [ 247, 86 ],
+  [ 247, 92.5 ]
+] Float32Array(16) [
+    1, 0,   0, 0, 0, 1,
+  800, 0,   1, 0, 0, 0,
+    0, 1, 801, 0
+]
+PASSED

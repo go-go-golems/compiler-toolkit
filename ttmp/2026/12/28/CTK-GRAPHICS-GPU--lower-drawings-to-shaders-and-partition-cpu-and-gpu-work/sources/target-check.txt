@@ -1,0 +1,21 @@
+✔ drawing stages describe sites without executing author code (14.078732ms)
+✔ drawing retains effects, cold branches, signed zero and shadowing (2.088446ms)
+✔ drawing distinguishes call arguments, captured levels and update scopes (1.986944ms)
+✔ lowering keeps order, tracks the source offset and retires resources (1.913086ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 170.002904
+
+> @go-go-golems/ctk-js@0.1.0 check
+> tsc -p tsconfig.json
+
+
+> @go-go-golems/ctk-circuit@0.1.0 check
+> tsc -p tsconfig.json
+
+PASSED

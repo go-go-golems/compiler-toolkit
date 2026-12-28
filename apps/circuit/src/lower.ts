@@ -343,6 +343,96 @@ export function lower(k: Kernel, o: LowerOptions = {}): Lowered {
   };
 }
 
+// CK arithmetic is independent of where a caller gets its inputs.
+function emitLevels(
+  p: Plan,
+  A: Lanes,
+  low: Map<V, M>,
+  leaf: (v: V) => M
+): (level: number) => void {
+  const one = (v: V): M => {
+    if (v.kind === 'const') return A.k(v.attrs.value);
+    if (v.kind === 'bool') return A.bool(v.attrs.value);
+    if (!v.args.length) return leaf(v);
+    const a = v.args.map((x: V) => low.get(x));
+    switch (v.kind) {
+      case 'exp':
+        return alg.exp(A, a[0]);
+      case 'log':
+        return alg.log(A, a[0]);
+      case 'sin':
+        return alg.sin(A, a[0]);
+      case 'lt':
+      case 'le':
+      case 'eq':
+        return A.cmp(v.kind, a[0], a[1]);
+      default:
+        return (A as any)[v.kind](...a);
+    }
+  };
+  return (l: number) => {
+    for (const v of p.values)
+      if (p.level.get(v) === l) low.set(v, one(v));
+  };
+}
+
+/**
+ * One stereo sample for an enclosing DSP loop. State and output are
+ * byte addresses, each holding one f64x2 per declared element.
+ * Shared inputs are f64 arguments followed by f64x2 knobs. The caller
+ * initializes the state before the first call and owns the memory.
+ */
+export function lowerSample(k: Kernel) {
+  const { shape } = k;
+  if (shape.kind !== 'time' || shape.guess.length)
+    throw Error('sample requires a time kernel without a solver');
+  const m = mid.program({
+    mems: [{ limits: { min: 1, max: 1 } }],
+    exports: [{ name: 'memory', kind: 'memory', index: 0 }],
+  });
+  const h = m.declare('sample', [
+    'i32', 'i32', ...shape.inputs.map(() => 'f64' as const),
+    ...shape.knobs.map(() => 'v128' as const),
+  ], []);
+  m.define(h, (b: M, state: M, output: M, ...args: M[]) => {
+    const A = simd(b, 'f64x2');
+    const low = new Map<V, M>();
+    const level = emitLevels(plan(k), A, low, (v) => {
+      switch (v.kind) {
+        case 'state':
+          return A.load(state, 16 * v.attrs.index);
+        case 'input':
+          return b['v128.splat'](
+            args[shape.inputs.indexOf(v.attrs.key)],
+            { shape: 'f64x2' }
+          );
+        case 'knob':
+          return args[shape.inputs.length +
+            shape.knobs.findIndex((q) => q.key === v.attrs.key)];
+        default:
+          throw Error('unsupported sample leaf ' + v.kind);
+      }
+    });
+    level(0);
+    level(1);
+    // Resolve every read before writing any next-state value.
+    const r = rootsOf(k);
+    r.out.forEach((v, j) => A.store(output, low.get(v), 16 * j));
+    r.state.forEach((v, j) => A.store(state, low.get(v), 16 * j));
+    new MidControl(b).ret();
+  });
+  m.exportFunction('sample', h);
+  const program = m.finish();
+  program.ir.apply(tk.std.verifySSA);
+  program.ir.apply(verifyMid);
+  mid.standard.run(program.ir, {});
+  program.ir.apply(verifyMid);
+  return {
+    wasm: wasmBinary(program),
+    midText: String(program.ir.fn('sample')),
+  };
+}
+
 function emit(
   b: M,
   n: M,
@@ -368,10 +458,6 @@ function emit(
 
   const leaf = (v: V): M => {
     switch (v.kind) {
-      case 'const':
-        return A.k(v.attrs.value);
-      case 'bool':
-        return A.bool(v.attrs.value);
       case 'knob':
         return perCopy(
           L.knobs
@@ -393,29 +479,7 @@ function emit(
           : A.loadAll(at, L.in[v.attrs.part]);
     }
   };
-  const one = (v: V): M => {
-    if (!v.args.length) return leaf(v);
-    const a = v.args.map((x: V) => low.get(x));
-    switch (v.kind) {
-      case 'exp':
-        return alg.exp(A, a[0]);
-      case 'log':
-        return alg.log(A, a[0]);
-      case 'sin':
-        return alg.sin(A, a[0]);
-      case 'lt':
-      case 'le':
-      case 'eq':
-        return A.cmp(v.kind, a[0], a[1]);
-      default:
-        return (A as any)[v.kind](...a);
-    }
-  };
-  const level = (l: number) => {
-    for (const v of p.values)
-      if (p.level.get(v) === l) low.set(v, one(v));
-  };
-
+  const level = emitLevels(p, A, low, leaf);
   level(0);
   const S = shape.state.length;
   const G = shape.guess.length;

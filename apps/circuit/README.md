@@ -260,3 +260,31 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 | [`lower.ts`](src/lower.ts) | CK to Mid, one emitter for one, two or four lanes |
 | [`print.ts`](src/print.ts), [`fold.ts`](src/fold.ts) | JavaScript, GLSL, WGSL and the listing, in short lines |
 | [`compile.ts`](src/compile.ts), [`host.ts`](src/host.ts), [`run.ts`](src/run.ts) | the stage graph, memory layout, and driving a kernel |
+
+## Embedding a sample in a larger Wasm loop
+
+A caller that owns frame order and linear memory can lower just the
+arithmetic for one stereo sample. Each input supplies one value to
+both channels. Each control supplies a pair of values. A function
+without controls can also be called directly from JavaScript.
+
+```js
+import { compiler, lowerSample } from '@go-go-golems/ctk-circuit';
+const g = compiler({js: 'function tick(x) {"use kernel"; return x*x;}'});
+const {wasm, midText} = lowerSample(g.get('opt').kernel);
+const mod = new WebAssembly.Module(wasm);
+const {memory, sample} = new WebAssembly.Instance(mod).exports;
+sample(0, 16, 3);
+console.log([...new Float64Array(memory.buffer, 16, 2)]); // 9, 9
+console.log(midText);
+```
+
+The generated function has two i32 byte offsets for state and output,
+followed by one f64 argument per input and one v128 per knob in shape
+order. A Wasm caller can bind the two lanes of a knob independently.
+Allocate separate ranges for state and output with 16 bytes per
+element. Initialize the state lanes before starting a new signal.
+The function reads the current state and writes outputs and next
+state, one f64x2 per element. There is no return value. Inline or
+link this function in a module with enough space for the caller's
+layout. The method accepts time kernels without solver iterations.

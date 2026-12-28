@@ -14,3 +14,4 @@ export * from './compile.ts';
 export type { Origin } from './ir.ts';
 export { CK, NAME, ORIGINS, fmt } from './ir.ts';
 export * as algebra from './algebra.ts';
+export * from './schedule.ts';

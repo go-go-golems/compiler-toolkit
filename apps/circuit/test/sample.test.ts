@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mid } from '@go-go-golems/ctk-mid';
-import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
-import { compiler, lowerSample, ORIGINS, rootsOf } from '../src/index.ts';
+import { pairedCaller } from './sample-caller.ts';
+import {
+  compiler, lowerSample, ORIGINS, rootsOf, sampleSchedule,
+} from '../src/index.ts';
+import type { SampleTrial } from '../src/index.ts';
 
 // State and result addresses are byte offsets. No knob argument here:
 // JavaScript cannot pass a v128, though the surrounding Wasm loop can.
@@ -80,28 +82,6 @@ test('strict sample signs at cancellation match the JavaScript source', () => {
   }
 });
 
-// Use an independent Wasm declaration. Instantiation checks that the
-// production signature matches. Only the caller owns the staging area.
-function pairedCaller(kernel: WebAssembly.Exports) {
-  const m = mid.program({
-    mems: [{ limits: { min: 1, max: 1 } }],
-    exports: [{ name: 'memory', kind: 'memory', index: 0 }],
-  });
-  const sample = m.importFunction('kernel', 'sample',
-    ['i32', 'i32', 'f64', 'v128'], []);
-  const run = m.declare('run', ['i32', 'i32', 'i32'], []);
-  m.define(run, (b, state, out, ptr) => {
-    const value = b['v128.load'](ptr, { offset: 0, align: 3 });
-    b.call(state, out, b['f64.const'](0n), value,
-      { func: sample, ty: '' });
-    b.ret();
-  });
-  m.exportFunction('run', run);
-  const wasm = wasmBinary(m.finish());
-  const mod = new WebAssembly.Module(new Uint8Array(wasm));
-  return new WebAssembly.Instance(mod, { kernel }).exports;
-}
-
 test('per-instance inputs keep their position after a dead input', () => {
   const g = compiler({ js: `let phase = 0;
     function tick(unused, step) {
@@ -165,4 +145,115 @@ test('scalar sample uses one double per field and a scalar knob', () => {
   data.set([0, 2, 0, 0, 17, 23]);
   sample(0, 16, 4, 2);
   assert.deepEqual([...data], [6, 3, 6, 3, 17, 23]);
+});
+
+const points: SampleTrial = {
+  axis: 'point', perInstance: ['x', 'y'], packing: 'trial', ordered: [],
+  copies: [
+    { steps: 1, accesses: [
+      { allocation: 'out', start: 0, end: 16, mode: 'write' },
+    ] },
+    { steps: 1, accesses: [
+      { allocation: 'out', start: 16, end: 32, mode: 'write' },
+    ] },
+  ],
+};
+
+test('schedule preserves point coordinates and rejects a carried edge', () => {
+  const k = compiler({ js: `function tick(x, y) {
+    "use kernel";
+    return [2*x + 10, 2*y - 1];
+  }` }).get('opt').kernel;
+  const g = sampleSchedule(k, points);
+  const stage = g.stages().get('decision');
+  assert.match(stage.help().detail!, /point/);
+  assert.match(stage.help({ fn: 'move' }).detail!, /move/);
+  assert(g.stages().every(s => !s.runs));
+  assert(g.get('variation').some(v => v.instance && v.time));
+  const d = stage.get();
+  assert.equal(d.pair, 1);
+  assert.deepEqual(d.singles, []);
+  assert.equal(g.runs('pair'), 0);
+  const { wasm } = g.get('pair')!;
+  const mod = new WebAssembly.Module(new Uint8Array(wasm));
+  const kernel = new WebAssembly.Instance(mod).exports;
+  const { memory, run } = pairedCaller(kernel, ['v128', 'v128']);
+  assert(memory instanceof WebAssembly.Memory);
+  assert(kernel.memory instanceof WebAssembly.Memory);
+  assert(typeof run === 'function');
+  new Float64Array(memory.buffer).set([1, 4, 2, 3]);
+  run(0, 32, 0);
+  const out = new Float64Array(kernel.memory.buffer, 32, 4);
+  assert.deepEqual([...out], [12, 18, 3, 5]);
+  assert.equal(g.runs('single'), 0);
+
+  const smooth = compiler({ js: `let last = 0;
+    function tick(x, y) {
+      "use kernel";
+      last = last + (x-last)/2;
+      return last;
+    }` }).get('opt').kernel;
+  g.set('kernel', smooth);
+  assert.match(stage.get().reason!, /history/);
+  assert.equal(g.get('pair'), null);
+  const one = g.get('single')!;
+  const ordered = new WebAssembly.Module(new Uint8Array(one.wasm));
+  const scalar = new WebAssembly.Instance(ordered).exports;
+  assert(typeof scalar.sample === 'function');
+  assert(scalar.memory instanceof WebAssembly.Memory);
+  scalar.sample(0, 8, 1, 2);
+  scalar.sample(0, 16, 4, 3);
+  assert.deepEqual([...new Float64Array(scalar.memory.buffer, 8, 2)],
+    [0.5, 2.25]);
+});
+
+test('schedule includes suffix cost, ownership and ordered effects', () => {
+  const k = compiler({ js: `let phase = 0;
+    function tick(x) {
+      "use kernel";
+      phase = phase + x;
+      return phase;
+    }` }).get('opt').kernel;
+  const a = { ...points.copies[0], steps: 5 };
+  const b = { ...points.copies[1], steps: 3 };
+  const voices: SampleTrial = {
+    axis: 'voice', perInstance: ['x'], packing: 'estimate', ordered: [],
+    copies: [a, b],
+  };
+  const g = sampleSchedule(k, voices);
+  assert.equal(g.get('decision').pair, 0);
+  // Unit costs where one paired step costs as much as a single step.
+  // Three paired steps save three units before setup and a slower tail.
+  const cost = { single: 1, pair: 1, tail: 2, setup: 1 };
+  g.set('trial', { ...voices, cost });
+  assert.equal(g.get('decision').pair, 0); // exact tie
+  g.set('trial', { ...voices, cost: { ...cost, setup: 0 } });
+  const d = g.get('decision');
+  assert.deepEqual(d.estimate, { ordered: 8, paired: 7 });
+  assert.equal(d.pair, 3);
+  assert.deepEqual(d.singles, [{ copy: 0, first: 3, steps: 2 }]);
+  const compiled = g.get('pair')!;
+  assert.equal(compiled.binding.shape, 'f64x2');
+  assert.equal(g.get('single')!.binding.shape, 'f64');
+
+  const trial = { ...voices, packing: 'trial' } as const;
+  g.set('trial', { ...trial, copies: [b, a] });
+  assert.equal(g.get('pair'), compiled);
+  assert.deepEqual(g.get('decision').singles,
+    [{ copy: 1, first: 3, steps: 2 }]);
+  g.set('trial', { ...trial, ordered: ['shared generator'] });
+  assert.equal(g.get('decision').reason, 'shared generator');
+  assert.equal(g.get('pair'), null);
+  g.set('trial', { ...trial, copies: [a, a] });
+  assert.match(g.get('decision').reason!, /overlapping access to out/);
+  g.set('trial', { ...trial, copies: [a, { ...b, steps: 0 }] });
+  assert.deepEqual(g.get('decision').singles,
+    [{ copy: 0, first: 0, steps: 5 }]);
+  g.set('trial', { ...trial, packing: 'off', perInstance: [] });
+  assert.equal(g.get('binding').inputs[0].type, 'f64');
+  assert.equal(g.get('pair'), null);
+  if (false) {
+    // @ts-expect-error a clock axis is not independent
+    g.set('trial', { ...trial, axis: 'time' });
+  }
 });

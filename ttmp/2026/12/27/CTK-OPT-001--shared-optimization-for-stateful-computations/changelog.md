@@ -15,3 +15,7 @@ Expanded the guide with decoded Wasm, binding design and sine counterexamples. A
 ## 2026-12-27
 
 Bind changing inputs as Wasm vectors, add a scalar control and check the generated ABI with a second module.
+
+## 2026-12-27
+
+Plan paired runs with checked caller effects, inspect CK variability and verify a full Radio pair plus its suffix against scalar calls.

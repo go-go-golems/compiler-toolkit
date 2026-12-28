@@ -337,3 +337,58 @@ position and the path of calls that expanded the operation. Common
 subexpression elimination combines the origins of merged instructions.
 The serializable `origins` list uses the surviving Mid references.
 Inspect `ORIGINS.get(value)` to read a CK value's annotations directly.
+
+### Planning a paired prefix and a scalar suffix
+
+Use `sampleSchedule` for two finite runs of one optimized, solver-free
+time kernel. The caller owns both histories and commits results in the
+original order. The powers in this example use private outputs. There
+are no external reads and no other observable effects.
+
+```js
+import {sampleSchedule} from '@go-go-golems/ctk-circuit';
+const run = (allocation, steps) => ({
+  steps, accesses: [{allocation, start: 0, end: 8*steps, mode: 'write'}]
+});
+const trial = {
+  axis: 'voice', perInstance: ['x'], packing: 'trial',
+  copies: [run('a', 5), run('b', 3)], ordered: []
+};
+const plan = sampleSchedule(kernel, trial);
+plan.stages().get('decision').help({fn: 'tick'}); // no compilation
+plan.get('binding').inputs; // proposed pair, even if grouping is refused
+plan.get('variation'); // dependence on instance and local time by CK value
+plan.get('decision'); // pair 3, then copy 0 at local step 3 for 2 steps
+const vector = plan.get('pair');
+const suffix = plan.get('single');
+plan.set('trial', {...trial, ordered: ['shared random stream']});
+plan.get('pair'); // null
+plan.get('decision').reason; // shared random stream
+```
+
+The inputs are trusted, immutable compiler records. Replace a trial
+with `set` when anything changes. Supply both runs' complete memory
+accesses as half-open byte ranges in named allocations. Include external
+history, buffers, shared tables and any caller scratch. Include unresolved
+effects in `ordered`. Treat state as private to each voice. An algorithm
+where point B reads the previous point's result must keep that state in
+the kernel or declare the dependency in the caller. On the `point` axis
+any CK history prevents grouping. Unknown calls belong in `ordered`.
+A vector step assumes space for both lanes. Bounds, initial values,
+ordered preparation, and the eventual mix remain with the caller.
+
+`packing: 'off'` keeps the two runs in order. `'trial'` selects a legal
+pair even when it may cost more. `'estimate'` needs a `cost` record for
+this workload. Provide observed `single`, `pair` and `tail` costs per
+iteration and a total `setup` cost, all in the same units. The planner
+compares `single*(a+b)` with `setup+pair*min(a,b)+tail*abs(a-b)`.
+Missing observations, ties and losses keep the scalar order. Estimates
+never override an effect or storage conflict.
+
+The generated modules each implement one step. For the `pair` count,
+feed two values per distinct argument. For a suffix, copy the surviving
+lane of each state field into scalar state before running the remaining
+local indices. For a rejected pair follow the two `singles` spans in
+order, retaining any cross-run state required by the original program.
+Unused emitters return null. The graph reuses compiled steps across
+changes to span lengths that leave the required shapes unchanged.

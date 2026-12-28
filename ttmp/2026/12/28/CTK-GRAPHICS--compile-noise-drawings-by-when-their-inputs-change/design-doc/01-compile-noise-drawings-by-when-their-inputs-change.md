@@ -20,6 +20,16 @@ WhenToUse: ""
 
 # Compile Noise drawings by when their inputs change
 
+## What exists and what is planned
+
+At 1b77b38, only the existing F12 generator, the toolkit graph methods
+and the attached dependency probe run. The drawing graph below is the
+proposed implementation contract. The probe exercises invalidation on
+one coordinate. It establishes neither a browser speedup nor full
+drawing correctness. This ticket ends at an executable catalog and
+a differential test. Renderer speed, redraw and image equivalence
+are separate experiments.
+
 ## Which part of a drawing needs the sound level?
 
 A vertical line on the Clunk instrument starts at (247, 34) in the designer's coordinates. When the level of this band reaches 0.5 that point moves down by 6.5 units. Drag the figure one pixel to the right. The point on screen changes again. This is a level read by the drawing program, independent of how loudly the speakers play. Does the drawing program need to calculate 6.5 a second time?
@@ -177,11 +187,92 @@ for draw in source execution order
 
 A conservative union of dependencies does not grant permission to execute an inactive branch. Keep runtime loops, guards and short-circuit behavior around calls. Treat an opaque dependency as contagious through computations that use it. Never classify a helper as pure solely by its spelling.
 
-At runtime, compare the sampled inputs with those used by the last accepted picture. Generated code tests the changed inputs against each operation's dependencies. Moving only the band origin can leave the nine samples and the local offset untouched while updating placement. If the level falls from 0.5 to zero, rebuild the enabled draw list. Omit the conditional strokes on the newly cleared target. If a cached layer contained those strokes, invalidate the layer too. An update that only edits coordinates would keep the old ink visible.
+In a future renderer, compare the sampled inputs with those used by the last accepted picture. Generated code tests the changed inputs against each operation's dependencies. Moving only the band origin can leave the nine samples and the local offset untouched while updating placement. If the level falls from 0.5 to zero, rebuild the enabled draw list. Omit the conditional strokes on the newly cleared target. If a cached layer contained those strokes, invalidate the layer too. An update that only edits coordinates would keep the old ink visible.
 
-## From compiler to graphics service
+## Which code belongs in this ticket?
 
-Start the analysis beside the F12 front end. Put typed ordered operations and dependency analysis into a private CTK application workspace such as the proposed `apps/graphics` when the F12 generator and standalone inspector use them. Keep the meaning of a Noise voice, palette and pen in F12. Use `tk.graph` for compiler stages, `tk.ir` for operation declarations and `tk.analysis` keyed by the function revision for dependencies. A control-flow-only cache misses ordinary operand changes. Declare painting as an effect so that unused-result elimination retains it. Use `b.loc` to preserve source provenance. No toolkit-wide scheduler change is required.
+Work in CTK at baseline 1b77b38. The trusted input comes from F12-OS
+revision babf51c, under `book/kern/devloop/host/noise-figures.js`.
+Use `apps/js/src/drawing.ts`. A probe confirmed that
+`analyze` in `apps/js/src/front/scopes.ts` resolves the catalog. It
+distinguishes a local parameter from a captured binding with the same
+name. Putting this in Circuit would require sharing or duplicating the
+resolver across applications. Circuit remains the numerical compiler.
+
+Represent a source site as a typed description of a call, its coordinates
+in the source, argument dependencies and enclosing tests. Keep ordinary
+JavaScript control flow as the executable part of the representation.
+A table by itself would lose loop iterations and short-circuit behavior.
+A second general-purpose control-flow compiler would duplicate work
+already done by the JavaScript engine. Preserve the original code of
+opaque operations. Do not reorder effects. Defer numerical kernel IR to
+the Wasm and shader consumers where it is needed.
+
+Use the toolkit's existing demand-driven graph. Here are proposed
+build-time examples, starting with an inventory and then lowering
+the trusted source. The result of the last expression describes
+the stages without evaluating the drawing.
+
+```js
+const graph = drawing(source)
+const sites = graph.get("sites")
+const compiledSource = graph.get("javascript")
+const stages = graph.stages().describe()
+```
+
+The graph owns the parsed tree. A serialized list can cross into
+an inspector. Bind a call to its source site in generated JavaScript
+and let the original branches select which calls happen. Compare the
+ordered pen arguments, including omitted options, with the original
+source using a recording pen. Executing this code is appropriate only
+in a trusted build or test. No web content enters this compiler.
+
+### Site and output contract
+
+Assign one identifier per syntactic drawing call. Join the group,
+function and zero-based lexical ordinal with slashes. For instance
+`HEADS/clunk/0` identifies the first closed path. A loop can execute
+one site many times. A runtime trace records each visit in order.
+Only compare these keys inside the same source revision. Keep the
+one-based source line and column beside the key for diagnostics.
+
+The sites output contains JSON data. Use sorted, duplicate-free
+arrays of dependency names for geometry, paint and control. An empty
+array means no variable input was found. Mark opaque work explicitly
+so uncertainty cannot authorize reuse. Preserve the original method
+receiver and arguments when dispatching generated calls. Return a
+JavaScript source string with the same global `Figures` entry points.
+Leave scene state writes and opaque computations in source order.
+A branch change always reevaluates the condition. This frontend does
+not cache accepted screen images or issue graphics service requests.
+
+### One handoff to the F12 driver
+
+The two teams share the first and last points of the Clunk line
+on line 442. At half level the original y coordinates 34 and 86 become
+40.5 and 92.5. With a vertical origin of 800 and no rotation or stretch,
+expect 840.5 and 892.5. With origin 801 expect 841.5 and 893.5.
+All four results are exactly representable as binary32. This checks
+translation before the pen deforms the points. The same fixture must
+not be used to claim pixel equality for a complete stroke.
+
+```text
+constant line     (247,34) ... (247,86)
+      |           add 13 * level to local y
+      v
+local points      (247,40.5) ... (247,92.5)
+      |           apply identity rows with ty = 800
+      v
+screen points     (247,840.5) ... (247,892.5)
+```
+
+CTK-GRAPHICS owns the frontend and its executable JavaScript check.
+CTK-GRAPHICS-WASM owns scalar and paired kernels. CTK-GRAPHICS-GPU
+owns GPU lowering and partitioning. F12-GPU-VERTEX owns the independent
+hardware contract. The following runtime sections describe integration
+tasks for those consumers and F12-NOISE-RENDERER.
+
+## Downstream renderer design, outside this ticket
 
 Expose distinct graph outputs for a dependency listing and generated data. Asking for a listing must not start a GPU backend. The build owns mutable IR. The page receives fixed typed data and generated update code. The service owns the actual graphics programs. Here is a proposed logical record before choosing a wire layout.
 
@@ -199,7 +290,7 @@ instance     figure 2 / band 0 / this site
 
 The rows transform a local point into `a*x+c*y+tx` and `b*x+d*y+ty`. The nonlinear pen displacement still precedes placement. In the first milestone reuse the static samples and run the existing pen. A translated line alone cannot represent a vibrating stroke. If this step produces a wrong picture, first compare the nine generated points to the trusted source. Then compare the points after applying the pen at the same time and level. That separates a compilation error from stale runtime inputs.
 
-F12-GPU-VERTEX owns the concrete instance layout. F12-GPU-VECTOR owns stroke, fill and particle formats. Generate shader expressions for supported operations at trusted build time through the driver's shader builders. Bind service-owned programs to catalog operations. Send only checked, typed inputs over the runtime boundary. Keep the local-browser grant, surface identity, section limits, previous serial and count checks in `js/services/draw/service.js`. Validate catalog references, lengths, dimensions and finite coordinates before issuing GPU commands. If the installed catalog cannot resolve a definition, report the mismatch through the existing unavailable path. Never compile browser-supplied code in the service.
+F12-GPU-VERTEX owns the concrete instance layout. F12-NOISE-RENDERER now owns stroke, fill and particle formats. Generate shader expressions for supported operations at trusted build time through the driver's shader builders. Bind service-owned programs to catalog operations. Send only checked, typed inputs over the runtime boundary. Keep the local-browser grant, surface identity, section limits, previous serial and count checks in `js/services/draw/service.js`. Validate catalog references, lengths, dimensions and finite coordinates before issuing GPU commands. If the installed catalog cannot resolve a definition, report the mismatch through the existing unavailable path. Never compile browser-supplied code in the service.
 
 Keep accepted state per surface generation. The browser may prepare newer state while waiting but must not use retired or rejected requests as the base for subsequent changes. Coordinate the acknowledgment rule with F12-GRAPHICS-ASYNC. After engine release, rebuild GPU storage from accepted definitions before reusing it.
 
@@ -207,12 +298,16 @@ Retain JavaScript for scalar decisions, hashes sensitive to rounding and irregul
 
 ## Implement and check the result
 
-1. Add a build-time listing next to `drawing`. Print source, geometry dependencies, control dependencies and proposed execution location for each site. Inspect Clunk, Glass and Dust first. Extend the Program view with detached data so selecting a site cannot run the compiler again.
+1. Add a build-time listing to the Circuit drawing graph. Print source, geometry dependencies, control dependencies and proposed execution location for each site. Inspect Clunk, Glass and Dust first. Supply detached data for the future Program view integration.
 2. Extract the expression analysis. Test static and contextual help, empty selections and passive stage inspection. Request two target plans in both orders. Changing one must not mutate the shared source or the other plan. Include a negative TypeScript case for a malformed operation.
 3. Compare the actual ordered pen calls against the trusted source at zero, 0.03, the next representable level above 0.03, 0.5 and 1. These levels exercise the real Clunk branch, the example and the endpoints. Check counts, coordinates, paint order, signed zero where relevant, palette edits and repeated Tank reversals. Exercise silent Glass and delayed voices. Cover the whole catalog before removing superseded generator code.
-4. Regenerate `figures.js` with `host/noise-draw.mjs` using Node's `--conditions=ctk-source` and the CTK root argument. This writes the generated file. Review that diff with the generator. Use the project's controlled build host for substantive builds. In CTK follow `AGENTS.md` and the Gate guide chapters 1 and 8 for the narrow affected tests and branch-base checkpoint. Compare behavior, not identical compiler output.
-5. Connect one typed hardware operation after its consuming driver is tested. Compare host values before and after narrowing to target precision. Rounding onto an eighth-pixel boundary can change edge coverage. Inspect matched captures and moving figures on the F12, including overlaps, joins, quiet intervals and palette changes.
-6. Follow F12-GRAPHICS-ARCH to compare the saved single and triple Sleep scenes to generation 17 under the same browser placement policy and 875 × 983 backing size. Record update counts, bytes, CPU, presentation intervals, energy, missed samples and idle behavior with inspection disabled for timing. Keep the simplest target preserving the drawing and improving a measured bottleneck beyond the project's 1 ms or 0.1 W scale. Report negative results.
+## Downstream qualification
+
+These steps belong to the backend and F12 integration tickets. Generation 24 now provides a baseline of 146 visible frames in 6.165294 seconds, with zero missed audio frames but one 388 ms late voice. Use a fresh matched control when measuring.
+
+1. Regenerate `figures.js` with `host/noise-draw.mjs` using Node's `--conditions=ctk-source` and the CTK root argument. This writes the generated file. Review that diff with the generator. Use the project's controlled build host for substantive builds. In CTK follow `AGENTS.md` and the Gate guide chapters 1 and 8 for the narrow affected tests and branch-base checkpoint. Compare behavior, not identical compiler output.
+2. Connect one typed hardware operation after its consuming driver is tested. Compare host values before and after narrowing to target precision. Rounding onto an eighth-pixel boundary can change edge coverage. Inspect matched captures and moving figures on the F12, including overlaps, joins, quiet intervals and palette changes.
+3. Follow F12-GRAPHICS-ARCH to compare the saved single and triple Sleep scenes to generation 24 under the same browser placement policy and 875 × 983 backing size. Record update counts, bytes, CPU, presentation intervals, energy, missed samples and idle behavior with inspection disabled for timing. Keep the simplest target preserving the drawing and improving a measured bottleneck beyond the project's 1 ms or 0.1 W scale. Report negative results.
 
 ## Where to look next
 

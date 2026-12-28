@@ -1,0 +1,4 @@
+[ 'height', 'level', 'offset', 'local', 'feet', 'screen' ] { summary: 'Vertical change in catalog units' }
+{ feet: 800, e: 0.5, y: 840.5, offset: 1, screen: 1 }
+{ feet: 801, e: 0.5, y: 841.5, offset: 1, screen: 2 }
+{ feet: 801, e: 1, y: 848, offset: 2, screen: 3 }

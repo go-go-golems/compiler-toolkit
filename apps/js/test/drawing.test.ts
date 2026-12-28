@@ -98,7 +98,7 @@ test('drawing distinguishes call arguments, captured levels and update scopes', 
   assert.equal(renamed.slice(...site[0].span), 'p.l(D(ln(247,34,247,86)),1.2)');
 });
 
-import { affine, choose, writeRows } from '../src/drawing-targets.ts';
+import { affine, choose, dispatch, writeRows } from '../src/drawing-targets.ts';
 
 test('lowering keeps order, tracks the source offset and retires resources', () => {
   const [site, guarded] = drawing(source).get('sites');
@@ -111,7 +111,7 @@ test('lowering keeps order, tracks the source offset and retires resources', () 
   writeRows(out, 0, [1,0,2,1,0,0]);
   assert.deepEqual([...out], [1,2,0,0,0,1,0,0]);
   assert.throws(() => writeRows(out, 1, []), /two rows/);
-  const id = {site: site.id, revision: 1, surface: 2, paint: 3, epoch: 4};
+  const id = {site: site.id, geometry: 1, revision: 1, surface: 2, paint: 3, epoch: 4};
   const us = { direct: 12, scalar: 9, paired: 7, resident: 5, upload: 15 };
   assert.equal(choose(site,id,id,us).target, 'vertex');
   for (const key of ['revision','surface','epoch','paint']) {
@@ -121,4 +121,31 @@ test('lowering keeps order, tracks the source offset and retires resources', () 
   }
   assert.equal(choose(site,id,id,{direct: 5, resident: 5}).target, 'direct');
   assert.equal(choose(guarded,id,id,us,'fixed').target, 'direct');
+});
+
+test('generated mixed draws wait for uploads and execute in paint order', async () => {
+  const [site] = drawing(source).get('sites');
+  const id = {site: site.id, geometry: 4, revision: 1,
+    surface: 2, paint: 3, epoch: 4};
+  const costs = {direct: 7, upload: 4, resident: 2};
+  const plan = choose(site, id, {...id, geometry: 3}, costs);
+  const trace: string[] = [];
+  const rows = {put(offset: number, bytes: Uint8Array) {
+    assert.equal(offset, 0);
+    assert.deepEqual([...new Float32Array(bytes.buffer as ArrayBuffer)],
+      [1,2,0,0,0,1,800,0]);
+    trace.push('put');
+  }};
+  const batch = {instances(...args: unknown[]) {
+    assert.deepEqual(args, [10,20,6,rows,1]);
+    trace.push('draw');
+    return {async run() { await Promise.resolve(); trace.push('done'); }};
+  }};
+  const run = Function('matrix','batch','rows','upload','vertices',
+    'ids','count', 'return (async()=>{' + dispatch(plan) + '})()');
+  await run([1,0,2,1,0,800], batch, rows,
+    async () => { await Promise.resolve(); trace.push('upload'); },10,20,6);
+  assert.deepEqual(trace, ['upload','put','draw','done']);
+  assert.doesNotMatch(dispatch(choose(site,id,id,costs)), /upload/);
+  assert.match(dispatch(choose(site,id,id,{direct: 7})), /cpu/);
 });

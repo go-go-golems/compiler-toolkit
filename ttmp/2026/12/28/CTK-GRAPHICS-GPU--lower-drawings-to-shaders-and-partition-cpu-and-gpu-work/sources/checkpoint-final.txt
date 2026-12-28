@@ -1,0 +1,106 @@
+✔ drawing stages describe sites without executing author code (22.386002ms)
+✔ drawing retains effects, cold branches, signed zero and shadowing (2.983846ms)
+✔ drawing distinguishes call arguments, captured levels and update scopes (2.415964ms)
+✔ lowering keeps order, tracks the source offset and retires resources (2.175729ms)
+✔ generated mixed draws wait for uploads and execute in paint order (1.587682ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 195.969928
+integer compute bytes 224
+sites 248 13 {
+  id: 'HEADS/clunk/5',
+  line: 442,
+  column: 7,
+  method: 'l',
+  span: [ 11367, 11400 ],
+  args: [ 'D(ln(247, 34, 247, 86))', '1.2' ],
+  guards: [],
+  pen: [
+    'placement',
+    'scale',
+    'level',
+    'now',
+    'still',
+    'stroke',
+    'tolerance'
+  ],
+  geometry: [ 'level' ],
+  paint: [ 'palette' ],
+  control: [],
+  lineSample: { ends: [ 247, 34, 247, 86 ], dy: 13 },
+  reuse: 'level'
+}
+overlapping access to x
+wasm {
+  size: 8,
+  lanes: 1,
+  pack: 'copies',
+  block: 65536,
+  knobs: 0,
+  state: 48,
+  guess: 48,
+  in: [ 48, 524336 ],
+  out: [ 1048624, 1572912 ],
+  pages: 33
+} 200 [ 'a', 'b', 'c', 'd', 'tx', 'ty' ]
+points {
+  size: 8,
+  lanes: 2,
+  pack: 'points',
+  block: 65536,
+  knobs: 0,
+  state: 48,
+  guess: 48,
+  in: [ 48, 524336 ],
+  out: [ 1048624, 1572912 ],
+  pages: 33
+} 226 [ 'a', 'b', 'c', 'd', 'tx', 'ty' ]
+Clunk [
+  [ 247, 40.5 ],
+  [ 247, 47 ],
+  [ 247, 53.5 ],
+  [ 247, 60 ],
+  [ 247, 66.5 ],
+  [ 247, 73 ],
+  [ 247, 79.5 ],
+  [ 247, 86 ],
+  [ 247, 92.5 ]
+] Float32Array(16) [
+    1, 0,   0, 0, 0, 1,
+  800, 0,   1, 0, 0, 0,
+    0, 1, 801, 0
+]
+{
+  full: 92,
+  update: 32,
+  recovered: 92,
+  log: [ [ 6, 1 ], [ 6, 1 ], [ 6, 1 ], [ 6, 2 ] ]
+}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-motion.local.ts -> ttmp/2026/12/28/CTK-GRAPHICS-WASM--compile-drawing-geometry-to-scalar-and-simd-webassembly/gate/76-motion.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint main for compiler-toolkit on tree fbffe31a03e8d3d2 (HEAD f20d8a2 + changes): 6 demands, 6 items before listing
+  required    typecheck/apps/circuit              x64
+  required    typecheck/apps/js                   x64
+  required    task/drawing                        x64
+  required    task/drawing                        arm64
+  required    task/points                         x64
+  required    task/points                         arm64
+  --suites leaves out test/apps/circuit, test/apps/js: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree fbffe31a03e8d3d2 in 11.6 s
+bling: copied tree fbffe31a03e8d3d2 in 19.2 s
+submitted r12579: checkpoint main: 6 items, expected under a minute (measured times)
+PASS  checkpoint main (r12579) on tree fbffe31a03e8d3d2 after 0:02: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites task/drawing,task/points,typecheck/apps/js,typecheck/apps/circuit: part of checkpoint's plan
+pass  typecheck/apps/circuit @x64          uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  task/drawing @x64                    uu        checks-off 5
+pass  task/drawing @arm64                  bling     checks-off 5
+pass  task/points @x64                     uu        checks-off 8
+pass  task/points @arm64                   bling     checks-off 8
+PASSED

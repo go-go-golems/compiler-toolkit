@@ -64,6 +64,7 @@ export interface Costs {
 }
 
 export interface Placement {
+  geometry: number; // local mesh identity, including level and stroke changes
   revision: number;
   surface: number;
   epoch: number;
@@ -75,6 +76,7 @@ export function choose(site: DrawingSite, key: Placement,
                        prior: Placement | undefined, us: Costs,
                        policy: 'fixed' | 'measured' = 'measured') {
   const keep = prior !== undefined && prior.revision === key.revision &&
+    prior.geometry === key.geometry &&
     prior.surface === key.surface && prior.epoch === key.epoch &&
     prior.paint === key.paint && prior.site === key.site;
   const allowed = site.id === key.site && !!site.lineSample &&
@@ -94,4 +96,19 @@ export function choose(site: DrawingSite, key: Placement,
     ? [...(keep ? [] : ['upload']), 'rows', 'instances', 'fence']
     : [target, 'indexed'];
   return { target, commands, keep: target === 'vertex' && keep };
+}
+
+// Emit the trusted driver fragment for one executed call. The caller
+// executes the source guards and awaits each fragment in paint order.
+// No program text or addresses cross the drawing service boundary.
+export function dispatch(plan: ReturnType<typeof choose>) {
+  if (plan.target !== 'vertex')
+    return 'return cpu(' + JSON.stringify(plan.target) + ');';
+  const fields = order.map(i => i < 0 ? '0' : 'matrix[' + i + ']');
+  return [
+    ...(plan.keep ? [] : ['await upload();']),
+    'const placement = new Float32Array([' + fields.join(',') + ']);',
+    'rows.put(0, new Uint8Array(placement.buffer));',
+    'return await batch.instances(vertices, ids, count, rows, 1).run();',
+  ].join('\n');
 }

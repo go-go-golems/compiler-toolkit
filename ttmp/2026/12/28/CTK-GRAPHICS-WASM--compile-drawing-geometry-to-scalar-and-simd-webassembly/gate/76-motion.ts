@@ -16,7 +16,7 @@ export default (g: GateConfig) => {
     timeout: 5, // standard timeout of the Gate guide's single-file example
     workspaces: ['apps/js'],
     inputs: { own: ['src/drawing-targets.ts','src/drawing.ts','src/front/scopes.ts','test/drawing.test.ts','package.json'], tools:['node'] },
-    expect: {'checks-off': at(4)},
+    expect: {'checks-off': at(5)},
     tiers: ALL,
   });
   g.suite({

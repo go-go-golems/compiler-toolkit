@@ -141,3 +141,47 @@ Compare identical poses on the laptop and keep the control when audio or image q
 ### Code review instructions
 
 Run node --conditions=ctk-source with the F12 renderer ticket script 02-build.mjs and the CTK root argument. Check sources/affine.txt in CTK-GRAPHICS-WASM and compare the vertex source against 10-room.vert.
+
+## Step 3: Verify the generated dispatch on actual hardware
+
+A correct placement still has to earn a place in the full renderer. This experiment led to a no-release decision.
+
+### Prompt Context
+
+See the design review step above for the user request.
+
+### What I did
+
+Generated the native call and typed writes in cc1080b. Ran scripts 09-mixed.py, 05-vector.py and 10-decision.mjs in F12-NOISE-RENDERER. The installed stage was rebuilt on uu with Mesa using the existing F12-GPU-VERTEX scripts 11 through 13. No CTK-FX directory turned up in git ls-files.
+
+### Why
+
+A correct placement still has to earn a place in the full renderer.
+
+### What worked
+
+Both draws matched direct triangles exactly. The measured plan chose scalar for the fixed batch both times. The fixed plan chose the vertex stage. No full-catalog resident cost exists. Targeted gate r12579 passed five drawing tests and eight circuit tests on both architectures and both type checks on x64.
+
+### What didn't work
+
+The initial live script failed with JSONDecodeError: Expecting value: line 1 column 1 (char 0). The browser probe identified EvalError on unsafe-eval. Used the existing browser.run test interface with the complete statement and kept CSP intact. The first short-buffer test returned None until .words() forced encoding. The first local service test used object arguments and reported “onto is an object, not a number”. With positional arguments the receiver refused the non-browser caller. During overlapping UI tests simple_thread.cc(59) reported “Check failed: success.” The browser restarted. See motionfatal and motionviews in notes/hw-runs.
+
+### What I learned
+
+Timing geometry alone favoured scalar in both orders. The live paired window was fastest but had a different number of voice calls. No screen or energy improvement can be inferred for a future release.
+
+### What was tricky to build
+
+The shader controls used identical meshes. Canvas instead assigned partial opacity to 66 circle pixels. GPU times overlap service times and must not be added.
+
+### What warrants a second pair of eyes
+
+The CPU times sum work across threads, and four instantaneous power readings cannot qualify energy. Verify the ordering of playback controls in 04-live.py.
+
+### What should be done in the future
+
+Use deterministic audio and pose replay together. Investigate thread creation failures before editor reload stress. Retain Fluid.
+
+### Code review instructions
+
+Read F12-OS commit 198e5f5 then the generation 26 motiondispatch, motionfixed and motionrun logs. Run 02-build.mjs with the CTK path before the trial generator and hardware scripts. See F12-NOISE-RENDERER/sources/decisions.txt.

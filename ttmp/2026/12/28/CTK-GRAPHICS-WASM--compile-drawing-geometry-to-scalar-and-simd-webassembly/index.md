@@ -1,7 +1,7 @@
 ---
 Title: Compile drawing geometry to scalar and SIMD WebAssembly
 Ticket: CTK-GRAPHICS-WASM
-Status: active
+Status: complete
 Topics:
     - js
     - backend
@@ -10,8 +10,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: 'Measure how much geometry work can move from JavaScript to scalar and SIMD WebAssembly. Keep the drawing service and wire format fixed for the experiment.'
-LastUpdated: 2026-12-28T11:19:57.722024554-05:00
+Summary: Measure how much geometry work can move from JavaScript to scalar and SIMD WebAssembly. Keep the drawing service and wire format fixed for the experiment.
+LastUpdated: 2026-12-28T12:20:33.358415652-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

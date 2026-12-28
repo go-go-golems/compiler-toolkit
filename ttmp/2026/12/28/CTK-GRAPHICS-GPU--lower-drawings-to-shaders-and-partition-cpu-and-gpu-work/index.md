@@ -1,7 +1,7 @@
 ---
 Title: Lower drawings to shaders and partition CPU and GPU work
 Ticket: CTK-GRAPHICS-GPU
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -10,8 +10,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: 'Generate shader code and the CPU/GPU execution plan together. This includes the proposed CTK-GRAPHICS-PARTITION work. Keep authoring in JavaScript. Start with the trusted Clunk transform and one mixed drawing.'
-LastUpdated: 2026-12-28T11:19:57.790169476-05:00
+Summary: Generate shader code and the CPU/GPU execution plan together. This includes the proposed CTK-GRAPHICS-PARTITION work. Keep authoring in JavaScript. Start with the trusted Clunk transform and one mixed drawing.
+LastUpdated: 2026-12-28T12:20:37.314890923-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

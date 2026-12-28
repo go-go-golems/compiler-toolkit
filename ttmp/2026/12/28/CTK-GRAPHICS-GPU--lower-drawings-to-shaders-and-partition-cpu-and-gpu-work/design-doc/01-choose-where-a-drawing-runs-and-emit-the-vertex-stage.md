@@ -8,7 +8,9 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/drawing-targets.ts
+      Note: Point lowering implementation
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-28T11:57:06.014072924-05:00

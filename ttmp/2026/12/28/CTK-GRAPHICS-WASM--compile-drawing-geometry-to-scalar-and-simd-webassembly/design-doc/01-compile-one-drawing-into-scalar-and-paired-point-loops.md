@@ -8,7 +8,9 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/circuit/src/lower.ts
+      Note: Point lowering implementation
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-28T11:57:05.012104689-05:00

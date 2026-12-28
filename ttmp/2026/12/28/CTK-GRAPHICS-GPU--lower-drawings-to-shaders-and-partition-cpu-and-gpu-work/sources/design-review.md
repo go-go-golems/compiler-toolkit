@@ -1,0 +1,12 @@
+**A — CTK-GRAPHICS-WASM.** Trace: 52/6 gives eight intervals, D adds 6.5, first point is (247,40.5)→(247,840.5); failure is the odd ninth point, padding and −0 rounding. Gaps: `D`, `ln`, `e` and the 10→16 pen-call count are never defined, so the branch cannot be reproduced. The 65,535-index cap and “round maximum vertex count to 65,536 only inside paired storage” conflict unless published indices and internal lanes are explicitly separated. “Keep the drawing service unchanged” reads as contradictory because `room-mesh.js` and packet flow change; limit it to `draw/service.js` and the wire format. Revise: define symbols and call arithmetic, add a shear trace, and specify odd-tail storage and index accounting.
+
+**B — CTK-GRAPHICS-GPU.** Trace: same line; CPU rows versus GPU `[a,c,tx,0,b,d,ty,0]`; failure is the three-pixel CPU/GPU mismatch and +3.667/+3.326 ms. Gaps: “shared expression,” `roomvertex.js`, Mesa build and `batch.instances` are external; “fixed split” versus “measured plan” has no decision rule, and the warning against adding per-point costs to per-frame costs never shows the correct cost equation. “Zero differences after restoring a GPU image” lacks its test scope and appears to contradict the three-pixel CPU failure. Revise: add a shear example for both layouts, define the cost equation and threshold, and distinguish GPU-to-GPU restore from CPU comparison.
+
+**C — F12-NOISE-RENDERER.** Trace: Dust’s 520 circles come from four sites; one-circle-per-site loses dots. Lifecycle serial 9/base 8 works. Gaps: “generation,” “Fluid,” “slot/surface,” “ready” and “attempt” appear before definition; the probe’s pass/fail role is unstated. The “no second public API” claim sits uneasily with the many interface changes in the table; clarify that these are internal extensions. It says keep Fluid on any failed check but gives no single acceptance gate. Revise: add a glossary, a symptom→component table (missing call/program, wrong triangle/geometry, wrong image/presentation), and one release gate: packet equality, 30 FPS, zero audio misses, with version guards for the one-outstanding-draw assumption.
+
+<summary>
+This turn: Reviewed three documents for gaps, contradictions and missing definitions.
+Session so far: First review pass completed; no files changed.
+Issues: Undefined symbols and an unclear odd-tail/index rule in A; missing cost rule and test scope in B; missing glossary and release gate in C.
+Next steps: Revise each guide with the concrete additions above.
+</summary>

@@ -23,7 +23,7 @@
 //                magic numbers simplify multiplies by)
 //   spec/        specializeMid: an annotated interpreter specialized on constant bytecode at its calls (CTK-045)
 //   instrument/  profile: `profileMid`, counters of calls, blocks and time in the program's own memory (-fprofile),
-//                `readProfile` of them (CTK-028)
+//                `readProfile` of them (CTK-028); limit: `limitMid`, a trap after a number of blocks the host sets
 //
 // Every pass keeps the IR executable: the ops it makes have an eval, so `module.run` checks it.
 
@@ -64,6 +64,7 @@ export * from './opt/continue.ts';
 export * from './opt/gcroots.ts';
 export * from './opt/slots.ts';
 export * from './instrument/profile.ts';
+export * from './instrument/limit.ts';
 export * from './spec/specialize.ts';
 export * from './spec/check.ts';
 export * from './program.ts';

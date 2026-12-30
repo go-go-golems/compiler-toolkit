@@ -18,7 +18,7 @@ import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { keepCollectorsCalled, keepGcRoots, profileMid, removeDeadFunctions, specializeMid, verifyMid, mid } from '@go-go-golems/ctk-mid';
+import { keepCollectorsCalled, keepGcRoots, limitMid, profileMid, removeDeadFunctions, specializeMid, verifyMid, mid } from '@go-go-golems/ctk-mid';
 import type { SpecializeReport, WasmModule, MidIR, MidPlan, ProfileMode } from '@go-go-golems/ctk-mid';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
@@ -73,6 +73,12 @@ export interface CompileOptions {
    * nothing of the program changes.
    */
   profile?: ProfileMode;
+  /**
+   * A step limit (@go-go-golems/ctk-mid's limitMid): every basic block uses up one step of a counter in the program's
+   * memory (`program.stepLimit.address`, an i64 the host sets before each call), and the program traps when none is
+   * left. For running code that may not end on the caller's own thread, as a page's editor does. Off by default.
+   */
+  stepLimit?: boolean;
   /**
    * -fgc-roots[=f,g]: roots for a conservative GC that scans the shadow stack (MicroPython's): before every call that
    * may reach one of the named collector functions (true: before every call), the values live across it are stored into
@@ -214,6 +220,10 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     const mode = opts.profile;
     // a module pass, so instruments see it (and the workbench's trace shows the counters)
     program.ir.apply(tk.pass('profile').module(m => void (program.profile = profileMid(m as ModuleOf<MidIR>, program.module, { mode }))));
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
+  if (opts.stepLimit) {
+    program.ir.apply(tk.pass('steplimit').module(m => void (program.stepLimit = limitMid(m as ModuleOf<MidIR>, program.module, program.stackTop))));
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

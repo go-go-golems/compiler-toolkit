@@ -248,7 +248,8 @@ export class ProgramLower extends FunctionTypes {
     const dataEnd = at;
     const stackTop = Math.ceil(dataEnd / 16) * 16 + (this.opts.stackSize ?? STACK_SIZE);
     // the heap starts a little above the stack's top, so that the first heap block does not start where the outermost
-    // frame's last slot ends (the same reason as the gaps between static objects)
+    // frame's last slot ends (the same reason as the gaps between static objects). A step limit keeps its counter in the
+    // gap (index.ts)
     const heapBase = stackTop + 16;
     const memPages = Math.max(1, Math.ceil(heapBase / 65536));
     const linkerSym: Record<string, number> = {

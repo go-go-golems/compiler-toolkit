@@ -178,6 +178,14 @@ on Doom: calls +2-3%, blocks +11-14%, time +63% natively and 20× in a browser (
 code also carries each function's C name as a symbol, for perf, callgrind and gdb. Tests: `test/profile.test.ts`.
 Design: CTK-028's design doc.
 
+## A step limit (`stepLimit`)
+
+`compileProgram(files, { stepLimit: true })` runs mid's `limitMid` (`packages/mid/src/instrument/limit.ts`) last. Every
+basic block then uses up one step of a counter, an i64 at `program.stepLimit.address`, and the program traps when none is
+left. The host stores a number of steps before each call. A counter of 0 after a trap means that the call ran too long. A
+page can so run code that a reader has just typed without a worker. The store that traps has no branch: its address is
+the counter's own while steps remain, and outside the memory afterwards. Test: `test/limit.test.ts`.
+
 ## After the lowering
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`

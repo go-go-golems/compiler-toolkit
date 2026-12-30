@@ -7,6 +7,7 @@ import type { MidIR, MidType, ModuleMeta } from './ir.ts';
 import { WASM3 } from './module.ts';
 import type { Features, FuncType, ValType, WasmModule } from './module.ts';
 import { internType } from './functions.ts';
+import type { StepLimit } from './instrument/limit.ts';
 import type { ProfileLayout } from './instrument/read.ts';
 
 export interface MidProgram {
@@ -15,6 +16,8 @@ export interface MidProgram {
   features: Features;
   /** Counters in program memory, independent of frontend training feedback. */
   profile?: ProfileLayout;
+  /** where the counter of a step limit is (instrument/limit.ts's limitMid) */
+  stepLimit?: StepLimit;
 }
 
 export class FunctionTypes {

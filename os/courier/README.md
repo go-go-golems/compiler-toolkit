@@ -66,6 +66,7 @@ The console is a durable string. A restarted command displays the accumulated st
 - **Requests without determinism.** Between requests a program must compute the same thing again from the same image. Compiled Mid does, apart from the bits of a NaN.
 - **Trust.** A node runs the program and is believed about what it asks. The home trusts the channel for the node's name, not the message. An image of a state that never happened is accepted if it is well formed, so keep images where only the home can write them.
 - **Storage limits.** The first 1 MiB holds frames. The continuation compiler relocates guest memory above them. The memory exposed by `Process` still begins at logical address zero. Retained frames share that budget across stops. Images have a 64 MiB limit.
+- **Outside effects.** An answer from `perform` and its effect are one record in the store. A message sent or a relay switched is not in that record: the home can stop between the two.
 - **Detecting death.** The command line takes a node's exit for its death. A home in JavaScript is told with `recover`. Being wrong is safe: the old worker is refused.
 
 ## Tests
@@ -73,6 +74,31 @@ The console is a durable string. A restarted command displays the accumulated st
 Use the repository gate with `npm run gate -- test --base <branch-base>`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. Native and WebAssembly producers are compared by decoded state on each architecture. A separate two-host test transfers actual checkpoint bytes. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. CTK-OS-003 records the original design. [CTK-OS-004](../../ttmp/2026/12/19/CTK-OS-004--consolidate-courier-and-compare-guest-memory-layouts/index.md) compares the two layouts and documents the integrated version.
 
 `src/services.ts` has the requests the home performs: files to read and a console. Add one there, and say in `touches` which guest bytes it sends or fills.
+
+### Requests that somebody answers later
+
+The home performs a request at once. `perform` can say `null` instead: the answer comes from outside, from a person for example. The home then writes the question down, and the worker parks the process.
+
+```ts
+import { Home, perform } from '@go-go-golems/ctk-courier';
+
+const home = new Home({ perform: (call, handles, files) => call.op === 'os.ask' ? null : perform(call, handles, files) });
+home.spawn({ process: 'p', program, entry: 'main', node: 'alpha' });
+// a worker runs p until it asks
+home.questions();                       // [{ process: 'p', id: 1, call: { op: 'os.ask', args: [1], … } }]
+home.reply('p', 1, { results: [50] });  // p is offered to a worker again
+home.reply('p', 1, { results: [51] });  // Refused: the first answer counts
+```
+
+While p waits it is an image in the store, and no worker holds it. The next worker makes the same request again and hears the recorded answer, as after a recovery. `questions` reads and changes nothing. `id` counts the questions of a process, so an answer never reaches a question that somebody did not see.
+
+### Programs that are not compiled
+
+The home and `serve` only need a program that stops at numbered requests and is bytes while it waits. `kind` says how to check, start, thaw and answer such a program ([src/kind.ts](src/kind.ts)). `compiled(open)` is the kind described above and the default. Give the home and its workers the same kind: `new Home({ kind })` and `serve(ask, { kind })`. [The test](test/waiting.test.ts) has the smallest one, whose programs are lists of questions.
+
+### A new version of a program
+
+`home.update(process, program, image)` continues a parked process as another program. The image is of the new program, has heard the answers recorded so far and waits for the next request. Whoever makes it vouches for that. For a compiled program this means running the new version from its entry against the journal's answers. The home checks the image and its request number. Offers of the old version are over, and so is a question that was open: the next worker asks what the new version asks.
 
 ### Passive readers
 

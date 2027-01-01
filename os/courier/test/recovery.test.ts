@@ -184,16 +184,16 @@ test('a read reply and its checkpoint are detached and the file set is pinned', 
     h.admit(a, h.work('alpha')!);
     bytes[0] = 9;
     const { answer } = h.request(a, 'p', 1, 1, { op: 'os.open', args: [0, 1], data: Uint8Array.of(120) });
-    assert.equal(answer.handles![3]!.right, 'read');
+    assert.equal(answer!.handles![3]!.right, 'read');
     const read = { op: 'os.read', args: [3, 0, 1], data: new Uint8Array() };
-    h.request(a, 'p', 1, 2, read).answer.data![0] = 7;
+    h.request(a, 'p', 1, 2, read).answer!.data![0] = 7;
     h.close();
     assert.throws(() => Home.open(path, { files: { x: bytes } }), /file set changed/);
     bytes[0] = 1;
     const reopened = Home.open(path, { files: { x: bytes } });
     reopened.admit(a, reopened.work('alpha')!);
-    assert.equal(reopened.request(a, 'p', 2, 2, read).answer.data![0], 1);
-    assert.equal(reopened.request(a, 'p', 2, 3, read).answer.data![0], 2);
+    assert.equal(reopened.request(a, 'p', 2, 2, read).answer!.data![0], 1);
+    assert.equal(reopened.request(a, 'p', 2, 3, read).answer!.data![0], 2);
     reopened.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

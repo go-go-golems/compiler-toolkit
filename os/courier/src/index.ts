@@ -3,6 +3,7 @@ export type { Guest, Site, StopPlan, Manifest, Entry, Field } from '@go-go-golem
 export * from './engine.ts';
 export * from './image.ts';
 export * from './process.ts';
+export * from './kind.ts';
 export * from './home.ts';
 export * from './services.ts';
 export * from './node.ts';
